@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  --bg-light: #FAF7F2;
+  --bg-dark: #14110F;
+  --card-light: #FFFFFF;
+  --card-dark: #1E1916;
+  --sidebar-light: #F5EFE6;
+  --sidebar-dark: #191512;
+  --fg-light: #1C1410;
+  --fg-dark: #F5EFE6;
+  --muted-light: #6E5D52;
+  --muted-dark: #A8998E;
+  --border-light: #E6DDD3;
+  --border-dark: #322A24;
+  --primary-light: #B45309;
+  --primary-dark: #F59E0B;
+  --primary-fg-light: #FFFFFF;
+  --primary-fg-dark: #1C1410;
+
+  --bg: var(--bg-light);
+  --card: var(--card-light);
+  --sidebar: var(--sidebar-light);
+  --fg: var(--fg-light);
+  --muted: var(--muted-light);
+  --border: var(--border-light);
+  --primary: var(--primary-light);
+  --primary-fg: var(--primary-fg-light);
+
+  @media (prefers-color-scheme: dark) {
+    --bg: var(--bg-dark);
+    --card: var(--card-dark);
+    --sidebar: var(--sidebar-dark);
+    --fg: var(--fg-dark);
+    --muted: var(--muted-dark);
+    --border: var(--border-dark);
+    --primary: var(--primary-dark);
+    --primary-fg: var(--primary-fg-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --card: light-dark(var(--card-light), var(--card-dark));
+    --sidebar: light-dark(var(--sidebar-light), var(--sidebar-dark));
+    --fg: light-dark(var(--fg-light), var(--fg-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --primary: light-dark(var(--primary-light), var(--primary-dark));
+    --primary-fg: light-dark(var(--primary-fg-light), var(--primary-fg-dark));
+  }
+
+  accent-color: var(--primary);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <dialog> light-dismiss backdrop */
+dialog.gw-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--fg);
+  max-width: min(92vw, 560px);
+  width: 100%;
+  box-shadow: 0 24px 48px -12px rgb(28 20 16 / 0.25);
+}
+
+dialog.gw-dialog::backdrop {
+  background-color: rgb(28 20 16 / 0.5);
+  backdrop-filter: blur(3px);
+}
+
+/* Post-interaction form validation */
+.gw-input:user-invalid {
+  border-color: #dc2626;
+}
+
+.gw-input:user-valid {
+  border-color: #16a34a;
+}
+
+/* Responsive table container */
+.gw-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.gw-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--sidebar);
+}
+
+@container (width < 600px) {
+  .gw-table-responsive,
+  .gw-table-responsive thead,
+  .gw-table-responsive tbody,
+  .gw-table-responsive tr,
+  .gw-table-responsive th,
+  .gw-table-responsive td {
+    display: block;
+  }
+
+  .gw-table-responsive thead {
+    display: none;
+  }
+
+  .gw-table-responsive tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.75rem;
+    background: var(--card);
+  }
+
+  .gw-table-responsive td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--muted);
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

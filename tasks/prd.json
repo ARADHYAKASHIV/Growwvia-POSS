@@ -1,0 +1,97 @@
+{
+  "project": "Growwvia Restaurant & Café POS",
+  "branchName": "ralph/growwvia-pos-v1",
+  "description": "Full NestJS + PostgreSQL + Next.js monorepo for Growwvia Restaurant & Café POS with POS billing, Tables & QR ordering, KDS, Menu & Inventory, and Reports.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Monorepo & Shared Types",
+      "description": "Set up pnpm/turbo monorepo and @growwvia/types with Zod schemas, round2, computeBill, and KOT_TRANSITIONS.",
+      "acceptanceCriteria": ["pnpm-workspace.yaml and turbo.json created", "packages/types builds and passes tsc --noEmit"],
+      "priority": 1,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Prisma Schema & Café Seed",
+      "description": "Create PostgreSQL Prisma schema and Growwvia Café seed script.",
+      "acceptanceCriteria": ["schema.prisma covers all 5 modules", "prisma generate succeeds", "seed.ts compiles cleanly"],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Backend Auth & RBAC",
+      "description": "Implement JWT cookie auth, 4-digit PIN quick-switch, and @RequirePermission guard.",
+      "acceptanceCriteria": ["AuthModule endpoints implemented", "Permission guard tested", "Typecheck passes"],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Backend Menu, Tables & QR Ordering",
+      "description": "Implement MenuModule, TablesModule, and public QR ordering endpoints.",
+      "acceptanceCriteria": ["Menu & modifier CRUD", "Floor & table CRUD + QR token", "Public QR menu & order submission", "Typecheck passes"],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Backend Orders, Settlement & KDS",
+      "description": "Implement OrdersModule, KdsModule, Socket.IO gateway, and atomic inventory deduction.",
+      "acceptanceCriteria": ["bill-preview & checkout with server-authoritative math", "KOT compare-and-set transitions", "Unit tests pass", "Typecheck passes"],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Backend Inventory & Reports",
+      "description": "Implement InventoryModule and ReportsModule.",
+      "acceptanceCriteria": ["Ingredient list, stock adjustment, movement log", "Reports summary endpoint", "Typecheck passes"],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Frontend Shell & Login",
+      "description": "Build Warm Café & Bistro Next.js shell, responsive sidebar, and PIN login.",
+      "acceptanceCriteria": ["CSS tokens and layout built", "/login works with email or PIN", "Typecheck passes"],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Frontend POS Billing Screen",
+      "description": "Build /pos with category tabs, modifier modal, cart, bill preview, multi-payment checkout, and receipt print.",
+      "acceptanceCriteria": ["/pos supports dine-in/takeaway, modifiers, discounts, tips, split payment", "Typecheck passes"],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Frontend Tables, QR Menu & KDS",
+      "description": "Build /tables floor map + QR modal, /q/[token] guest ordering, and /kds live board.",
+      "acceptanceCriteria": ["/tables, /q/[token], /kds implemented with realtime Socket.IO refetch", "Typecheck passes"],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Frontend Menu, Inventory & Reports",
+      "description": "Build /menu, /inventory, and /reports with Recharts and verify full monorepo build.",
+      "acceptanceCriteria": ["/menu, /inventory, /reports implemented", "Full typecheck, tests, and build pass"],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

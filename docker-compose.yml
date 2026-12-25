@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: growwvia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: growwvia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-growwvia_dev_pw}
+      POSTGRES_DB: growwvia_pos
+    ports:
+      - "5432:5432"
+    volumes:
+      - growwvia_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U growwvia -d growwvia_pos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: growwvia-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://growwvia:${POSTGRES_PASSWORD:-growwvia_dev_pw}@postgres:5432/growwvia_pos"
+      JWT_SECRET: ${JWT_SECRET:-growwvia_local_dev_jwt_secret_change_me_32c}
+      JWT_EXPIRES_IN: "12h"
+      PORT: "4000"
+      CORS_ORIGIN: "${FRONTEND_ORIGIN:-http://localhost:3000}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: growwvia-web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://localhost:4000}"
+      BACKEND_INTERNAL_URL: "http://backend:4000"
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  growwvia_pg_data:
