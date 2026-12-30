@@ -26,4 +26,14 @@ export class RealtimeGateway {
   emitDisplayCart(payload: unknown) {
     this.server?.emit('display.cart', payload);
   }
+
+  emitOrderReady(payload: {
+    orderId: string;
+    orderNumber: string;
+    tokenNumber: number | null;
+    tableName?: string | null;
+    guestName?: string | null;
+  }) {
+    this.server?.emit('order.ready', { ...payload, ts: Date.now() });
+  }
 }

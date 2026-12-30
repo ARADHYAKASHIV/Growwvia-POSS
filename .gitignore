@@ -1,6 +1,52 @@
-node_modules
-.next
-dist
-.turbo
-.env
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+build/
 *.tsbuildinfo
+
+# Turborepo & caches
+.turbo/
+.cache/
+.eslintcache
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs, temp & test coverage
+*.log
+npm-debug.log*
+pnpm-debug.log*
+*.pid
+*.tmp
+*.bak
+coverage/
+
+# Prisma local SQLite / generated
+*.db
+*.db-journal
+
+# AI Agents, Planning & Knowledge Graph
+.planning/
+graphify-out/
+.agents/
+.claude/
+.cursor/
+.gemini/
+.codex/
+AGENTS.md
+CLAUDE.md
+tasks/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/

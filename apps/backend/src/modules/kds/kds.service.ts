@@ -24,6 +24,7 @@ export class KdsService {
           select: {
             id: true,
             orderNumber: true,
+            tokenNumber: true,
             type: true,
             guestName: true,
             notes: true,
@@ -63,6 +64,27 @@ export class KdsService {
     }
 
     this.realtime.emitKotUpdated(kotId);
+    if (nextStatus === 'READY') {
+      const fullOrder = await this.prisma.order.findUnique({
+        where: { id: kot.orderId },
+        select: {
+          id: true,
+          orderNumber: true,
+          tokenNumber: true,
+          guestName: true,
+          table: { select: { name: true } },
+        },
+      });
+      if (fullOrder) {
+        this.realtime.emitOrderReady({
+          orderId: fullOrder.id,
+          orderNumber: fullOrder.orderNumber,
+          tokenNumber: fullOrder.tokenNumber,
+          tableName: fullOrder.table?.name ?? null,
+          guestName: fullOrder.guestName,
+        });
+      }
+    }
     return this.prisma.kot.findUnique({ where: { id: kotId } });
   }
 

@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Minus, Monitor, Plus, Printer, Search, ShoppingBag, Trash2, Vault } from 'lucide-react';
+import { io } from 'socket.io-client';
 import { toast } from 'sonner';
 import { computeBill, round2 } from '@growwvia/types';
 import { apiFetch, formatMoney } from '@/lib/api';
 import { ModalDialog } from '@/components/modal-dialog';
+import { GrowwviaReceipt, type ReceiptPayload } from '@/components/growwvia-receipt';
 
 interface Modifier {
   id: string;
@@ -59,6 +61,7 @@ interface CartLine {
 interface OpenOrder {
   id: string;
   orderNumber: string;
+  tokenNumber?: number | null;
   type: string;
   status: string;
   totalAmount: number;
@@ -140,20 +143,7 @@ export default function PosPage() {
 
   const { data: receiptData } = useQuery({
     queryKey: ['receipt', receiptOrderId],
-    queryFn: () =>
-      apiFetch<{
-        orderNumber: string;
-        createdAt: string;
-        subtotal: number;
-        discountAmount: number;
-        taxAmount: number;
-        tipAmount: number;
-        totalAmount: number;
-        branch: { name: string; address?: string; phone?: string; gstin?: string; currency: string };
-        table?: { name: string } | null;
-        items: Array<{ id: string; name: string; quantity: number; unitPrice: number; modifiers: Array<{ name: string }> }>;
-        payments: Array<{ id: string; method: string; amount: number; changeGiven?: number | null }>;
-      }>(`/v1/orders/${receiptOrderId}/receipt`),
+    queryFn: () => apiFetch<ReceiptPayload>(`/v1/orders/${receiptOrderId}/receipt`),
     enabled: Boolean(receiptOrderId),
   });
 
@@ -302,6 +292,26 @@ export default function PosPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Notify counter staff when KDS marks an order READY
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const socket = io(url, { withCredentials: true, transports: ['websocket', 'polling'] });
+    socket.on(
+      'order.ready',
+      (p: { orderNumber: string; tokenNumber?: number | null; tableName?: string | null }) => {
+        const label = p.tokenNumber ? `Token #${p.tokenNumber}` : p.orderNumber;
+        toast.success(
+          p.tableName
+            ? `${label} (Table ${p.tableName}) is READY!`
+            : `${label} is READY — call customer to counter!`,
+        );
+      },
+    );
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
   function addItemToCart(item: MenuItem, mods: Modifier[], note?: string) {
     const key = `${item.id}:${mods.map((m) => m.id).sort().join(',')}:${note ?? ''}`;
     setCart((prev) => {
@@ -339,7 +349,11 @@ export default function PosPage() {
         }),
       }),
     onSuccess: (order) => {
-      toast.success(`Order ${order.orderNumber} sent to kitchen`);
+      toast.success(
+        order.tokenNumber
+          ? `Order ${order.orderNumber} · Token #${order.tokenNumber} sent to kitchen`
+          : `Order ${order.orderNumber} sent to kitchen`,
+      );
       setCart([]);
       qc.invalidateQueries({ queryKey: ['orders'] });
       qc.invalidateQueries({ queryKey: ['tables'] });
@@ -415,23 +429,24 @@ export default function PosPage() {
   });
 
   return (
+    <>
     <div className="no-print grid grid-cols-1 gap-5 lg:grid-cols-[1fr_390px]">
       {/* Left: Menu */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">POS Terminal</h1>
-            <p className="text-xs text-[var(--muted)]">
-              Shortcuts: <kbd className="rounded bg-[var(--sidebar)] px-1">/</kbd> search ·{' '}
-              <kbd className="rounded bg-[var(--sidebar)] px-1">F1</kbd> Dine-In ·{' '}
-              <kbd className="rounded bg-[var(--sidebar)] px-1">F2</kbd> Takeaway
+            <p className="text-xs text-(--muted)">
+              Shortcuts: <kbd className="rounded bg-(--sidebar) px-1">/</kbd> search ·{' '}
+              <kbd className="rounded bg-(--sidebar) px-1">F1</kbd> Dine-In ·{' '}
+              <kbd className="rounded bg-(--sidebar) px-1">F2</kbd> Takeaway
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setDrawerOpenModal(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold hover:border-[var(--primary)]"
+              className="flex items-center gap-1.5 rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-xs font-semibold hover:border-(--primary)"
             >
               <Vault className="h-3.5 w-3.5" />
               {cashShift ? 'Cash Shift Open' : 'Open Drawer'}
@@ -439,20 +454,20 @@ export default function PosPage() {
             <Link
               href="/display"
               target="_blank"
-              className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold hover:border-[var(--primary)]"
+              className="flex items-center gap-1.5 rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-xs font-semibold hover:border-(--primary)"
             >
               <Monitor className="h-3.5 w-3.5" />
               Guest Display
             </Link>
             <div className="relative w-full sm:w-56">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--muted)]" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-(--muted)" />
               <input
                 ref={searchRef}
                 type="search"
                 placeholder="Search coffee, brunch..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] py-2 pl-9 pr-3 text-sm outline-none focus:border-[var(--primary)]"
+                className="w-full rounded-xl border border-(--border) bg-(--card) py-2 pl-9 pr-3 text-sm outline-none focus:border-(--primary)"
               />
             </div>
           </div>
@@ -465,8 +480,8 @@ export default function PosPage() {
             onClick={() => setSelectedCat('ALL')}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
               selectedCat === 'ALL'
-                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]'
-                : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--sidebar)]'
+                ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
+                : 'border-(--border) bg-(--card) hover:bg-(--sidebar)'
             }`}
           >
             All Items
@@ -478,8 +493,8 @@ export default function PosPage() {
               onClick={() => setSelectedCat(cat.id)}
               className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 selectedCat === cat.id
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]'
-                  : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--sidebar)]'
+                  ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
+                  : 'border-(--border) bg-(--card) hover:bg-(--sidebar)'
               }`}
             >
               {cat.name}
@@ -494,7 +509,7 @@ export default function PosPage() {
               key={item.id}
               type="button"
               onClick={() => handleItemClick(item)}
-              className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 text-left transition hover:border-[var(--primary)] active:scale-[0.99]"
+              className="flex flex-col justify-between rounded-2xl border border-(--border) bg-(--card) p-3.5 text-left transition hover:border-(--primary) active:scale-[0.99]"
             >
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -504,17 +519,17 @@ export default function PosPage() {
                     }`}
                     title={item.isVeg ? 'Veg' : 'Non-Veg'}
                   />
-                  <span className="text-[11px] text-[var(--muted)]">{item.kitchenStation}</span>
+                  <span className="text-[11px] text-(--muted)">{item.kitchenStation}</span>
                 </div>
                 <div className="font-medium leading-snug">{item.name}</div>
                 {item.description && (
-                  <p className="mt-1 line-clamp-2 text-xs text-[var(--muted)]">{item.description}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-(--muted)">{item.description}</p>
                 )}
               </div>
               <div className="mt-3 flex items-center justify-between">
                 <span className="font-semibold tabular-nums">{formatMoney(item.price)}</span>
                 {item.modifierGroups.length > 0 && (
-                  <span className="rounded-md bg-[var(--sidebar)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+                  <span className="rounded-md bg-(--sidebar) px-1.5 py-0.5 text-[10px] font-medium text-(--muted)">
                     Customize
                   </span>
                 )}
@@ -525,46 +540,64 @@ export default function PosPage() {
 
         {/* Open Bills Strip */}
         {(openOrders?.length ?? 0) > 0 && (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div className="rounded-2xl border border-(--border) bg-(--card) p-4">
             <h2 className="mb-2.5 text-sm font-semibold">Open Bills ({openOrders?.length})</h2>
             <div className="flex flex-wrap gap-2">
               {openOrders?.map((o) => (
-                <button
+                <div
                   key={o.id}
-                  type="button"
-                  onClick={() => {
-                    setSettleOrder(o);
-                    setDiscountPct(0);
-                    setTip(0);
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs hover:border-[var(--primary)]"
+                  className="flex items-center gap-1.5 rounded-xl border border-(--border) bg-(--bg) px-3 py-1.5 text-xs"
                 >
-                  <span className="font-semibold">{o.table?.name ?? 'Takeaway'}</span>
-                  <span className="text-[var(--muted)]">{o.orderNumber}</span>
-                  <span className="font-semibold tabular-nums text-[var(--primary)]">
-                    {formatMoney(o.totalAmount)}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettleOrder(o);
+                      setDiscountPct(0);
+                      setTip(0);
+                    }}
+                    className="flex items-center gap-2 hover:text-(--primary)"
+                  >
+                    <span className="font-semibold">
+                      {o.tokenNumber ? `#${o.tokenNumber} · ` : ''}
+                      {o.table?.name ?? 'Takeaway'}
+                    </span>
+                    <span className="text-(--muted)">{o.orderNumber}</span>
+                    <span className="font-semibold tabular-nums text-(--primary)">
+                      {formatMoney(o.totalAmount)}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Print bill for ${o.orderNumber}`}
+                    onClick={() => setReceiptOrderId(o.id)}
+                    className="ml-1 rounded-md bg-(--sidebar) p-1 text-(--muted) hover:text-(--primary)"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ))}
             </div>
           </div>
         )}
         {/* Recent Paid Bills */}
         {(paidOrders?.length ?? 0) > 0 && (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div className="rounded-2xl border border-(--border) bg-(--card) p-4">
             <h2 className="mb-2.5 text-sm font-semibold">Recent Paid Bills</h2>
             <div className="flex flex-wrap gap-2">
               {paidOrders?.slice(0, 6).map((o) => (
                 <div
                   key={o.id}
-                  className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs"
+                  className="flex items-center gap-2 rounded-xl border border-(--border) bg-(--bg) px-3 py-1.5 text-xs"
                 >
-                  <span className="font-semibold">{o.orderNumber}</span>
-                  <span className="tabular-nums text-[var(--muted)]">{formatMoney(o.totalAmount)}</span>
+                  <span className="font-semibold">
+                    {o.tokenNumber ? `#${o.tokenNumber} · ` : ''}
+                    {o.orderNumber}
+                  </span>
+                  <span className="tabular-nums text-(--muted)">{formatMoney(o.totalAmount)}</span>
                   <button
                     type="button"
                     onClick={() => setReceiptOrderId(o.id)}
-                    className="rounded-md bg-[var(--sidebar)] px-2 py-0.5 font-medium hover:text-[var(--primary)]"
+                    className="rounded-md bg-(--sidebar) px-2 py-0.5 font-medium hover:text-(--primary)"
                   >
                     Receipt
                   </button>
@@ -583,35 +616,35 @@ export default function PosPage() {
       </div>
 
       {/* Right: Active Cart */}
-      <aside className="flex h-fit flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 lg:sticky lg:top-6">
+      <aside className="flex h-fit flex-col rounded-2xl border border-(--border) bg-(--card) p-4 lg:sticky lg:top-6">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2 font-semibold">
-            <ShoppingBag className="h-4 w-4 text-[var(--primary)]" />
+            <ShoppingBag className="h-4 w-4 text-(--primary)" />
             <span>Current Order</span>
           </div>
           {cart.length > 0 && (
             <button
               type="button"
               onClick={() => setCart([])}
-              className="text-xs text-[var(--muted)] hover:text-rose-600"
+              className="text-xs text-(--muted) hover:text-rose-600"
             >
               Clear
             </button>
           )}
         </div>
 
-        <div className="mb-3 grid grid-cols-2 rounded-xl bg-[var(--sidebar)] p-1 text-xs font-medium">
+        <div className="mb-3 grid grid-cols-2 rounded-xl bg-(--sidebar) p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => setOrderType('DINE_IN')}
-            className={`rounded-lg py-1.5 ${orderType === 'DINE_IN' ? 'bg-[var(--card)] shadow-xs' : 'text-[var(--muted)]'}`}
+            className={`rounded-lg py-1.5 ${orderType === 'DINE_IN' ? 'bg-(--card) shadow-xs' : 'text-(--muted)'}`}
           >
             Dine-In
           </button>
           <button
             type="button"
             onClick={() => setOrderType('TAKEAWAY')}
-            className={`rounded-lg py-1.5 ${orderType === 'TAKEAWAY' ? 'bg-[var(--card)] shadow-xs' : 'text-[var(--muted)]'}`}
+            className={`rounded-lg py-1.5 ${orderType === 'TAKEAWAY' ? 'bg-(--card) shadow-xs' : 'text-(--muted)'}`}
           >
             Takeaway
           </button>
@@ -622,7 +655,7 @@ export default function PosPage() {
             aria-label="Select table"
             value={tableId}
             onChange={(e) => setTableId(e.target.value)}
-            className="mb-3 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+            className="mb-3 w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm"
           >
             <option value="">Choose a table...</option>
             {allTables.map((t) => (
@@ -635,7 +668,7 @@ export default function PosPage() {
 
         <div className="max-h-72 space-y-2.5 overflow-y-auto py-1">
           {cart.length === 0 ? (
-            <p className="py-10 text-center text-xs text-[var(--muted)]">
+            <p className="py-10 text-center text-xs text-(--muted)">
               Cart is empty. Tap menu items to add.
             </p>
           ) : (
@@ -646,17 +679,17 @@ export default function PosPage() {
               return (
                 <div
                   key={line.key}
-                  className="flex items-start justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 text-sm"
+                  className="flex items-start justify-between gap-2 rounded-xl border border-(--border) bg-(--bg) p-2.5 text-sm"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{line.menuItem.name}</div>
                     {line.modifiers.length > 0 && (
-                      <div className="text-xs text-[var(--muted)]">
+                      <div className="text-xs text-(--muted)">
                         {line.modifiers.map((m) => m.name).join(', ')}
                       </div>
                     )}
                     {line.kitchenNote && (
-                      <div className="text-xs italic text-[var(--primary)]">
+                      <div className="text-xs italic text-(--primary)">
                         Note: {line.kitchenNote}
                       </div>
                     )}
@@ -677,7 +710,7 @@ export default function PosPage() {
                             .filter((p) => p.quantity > 0),
                         )
                       }
-                      className="rounded-lg border border-[var(--border)] p-1 hover:bg-[var(--card)]"
+                      className="rounded-lg border border-(--border) p-1 hover:bg-(--card)"
                     >
                       {line.quantity === 1 ? <Trash2 className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}
                     </button>
@@ -694,7 +727,7 @@ export default function PosPage() {
                           ),
                         )
                       }
-                      className="rounded-lg border border-[var(--border)] p-1 hover:bg-[var(--card)]"
+                      className="rounded-lg border border-(--border) p-1 hover:bg-(--card)"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -705,12 +738,12 @@ export default function PosPage() {
           )}
         </div>
 
-        <div className="mt-4 space-y-1.5 border-t border-[var(--border)] pt-3 text-xs">
-          <div className="flex justify-between text-[var(--muted)]">
+        <div className="mt-4 space-y-1.5 border-t border-(--border) pt-3 text-xs">
+          <div className="flex justify-between text-(--muted)">
             <span>Subtotal (incl. GST)</span>
             <span className="tabular-nums">{formatMoney(cartBill.subtotal)}</span>
           </div>
-          <div className="flex justify-between text-[var(--muted)]">
+          <div className="flex justify-between text-(--muted)">
             <span>GST included</span>
             <span className="tabular-nums">{formatMoney(cartBill.taxAmount)}</span>
           </div>
@@ -720,15 +753,23 @@ export default function PosPage() {
           </div>
         </div>
 
+        {orderType === 'DINE_IN' && cart.length > 0 && !tableId && (
+          <p className="mt-3 text-center text-xs font-medium text-amber-600 dark:text-amber-400">
+            Select a table above (or switch to Takeaway)
+          </p>
+        )}
+
         <button
           type="button"
-          disabled={
-            cart.length === 0 ||
-            (orderType === 'DINE_IN' && !tableId) ||
-            createOrderMut.isPending
-          }
-          onClick={() => createOrderMut.mutate()}
-          className="mt-4 w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)] hover:opacity-95 disabled:opacity-50"
+          disabled={cart.length === 0 || createOrderMut.isPending}
+          onClick={() => {
+            if (orderType === 'DINE_IN' && !tableId) {
+              toast.error('Please select a table for Dine-In (or switch to Takeaway)');
+              return;
+            }
+            createOrderMut.mutate();
+          }}
+          className="mt-3 w-full rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg) hover:opacity-95 disabled:opacity-50"
         >
           {createOrderMut.isPending
             ? 'Sending...'
@@ -750,7 +791,7 @@ export default function PosPage() {
               const selected = chosenMods[group.id] ?? [];
               return (
                 <div key={group.id}>
-                  <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-(--muted)">
                     {group.name} (max {group.maxSelect})
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -775,12 +816,12 @@ export default function PosPage() {
                           }}
                           className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium ${
                             active
-                              ? 'border-[var(--primary)] bg-[var(--sidebar)]'
-                              : 'border-[var(--border)] bg-[var(--bg)]'
+                              ? 'border-(--primary) bg-(--sidebar)'
+                              : 'border-(--border) bg-(--bg)'
                           }`}
                         >
                           <span>{m.name}</span>
-                          <span className="tabular-nums text-[var(--muted)]">
+                          <span className="tabular-nums text-(--muted)">
                             {m.priceDelta > 0 ? `+${formatMoney(m.priceDelta)}` : 'Free'}
                           </span>
                         </button>
@@ -791,7 +832,7 @@ export default function PosPage() {
               );
             })}
             <div>
-              <label htmlFor="kitchen-note" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+              <label htmlFor="kitchen-note" className="mb-1 block text-xs font-medium text-(--muted)">
                 Kitchen Note (optional)
               </label>
               <input
@@ -799,7 +840,7 @@ export default function PosPage() {
                 value={kitchenNote}
                 onChange={(e) => setKitchenNote(e.target.value)}
                 placeholder="e.g. extra hot, less ice"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm"
               />
             </div>
             <button
@@ -812,7 +853,7 @@ export default function PosPage() {
                 addItemToCart(modItem, picked, kitchenNote.trim() || undefined);
                 setModItem(null);
               }}
-              className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+              className="w-full rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
             >
               Add to Order
             </button>
@@ -834,13 +875,13 @@ export default function PosPage() {
                 placeholder="Promo / Coupon code"
                 value={couponInput}
                 onChange={(e) => setCouponInput(e.target.value)}
-                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs uppercase"
+                className="flex-1 rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-xs uppercase"
               />
               <button
                 type="button"
                 disabled={!couponInput.trim() || applyCouponMut.isPending}
                 onClick={() => applyCouponMut.mutate()}
-                className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-xs font-semibold hover:border-[var(--primary)]"
+                className="rounded-xl border border-(--border) bg-(--sidebar) px-3 py-2 text-xs font-semibold hover:border-(--primary)"
               >
                 Apply
               </button>
@@ -848,7 +889,7 @@ export default function PosPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="disc-pct" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label htmlFor="disc-pct" className="mb-1 block text-xs font-medium text-(--muted)">
                   Discount (%)
                 </label>
                 <input
@@ -858,11 +899,11 @@ export default function PosPage() {
                   max={100}
                   value={discountPct}
                   onChange={(e) => setDiscountPct(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+                  className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm tabular-nums"
                 />
               </div>
               <div>
-                <label htmlFor="tip-amt" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label htmlFor="tip-amt" className="mb-1 block text-xs font-medium text-(--muted)">
                   Tip
                 </label>
                 <input
@@ -871,12 +912,12 @@ export default function PosPage() {
                   min={0}
                   value={tip}
                   onChange={(e) => setTip(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+                  className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="space-y-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
+            <div className="space-y-1 rounded-xl border border-(--border) bg-(--bg) p-3 text-xs">
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span className="tabular-nums">{formatMoney(settleBillPreview.subtotal)}</span>
@@ -885,11 +926,11 @@ export default function PosPage() {
                 <span>Discount</span>
                 <span className="tabular-nums">-{formatMoney(settleBillPreview.discountAmount)}</span>
               </div>
-              <div className="flex justify-between text-[var(--muted)]">
+              <div className="flex justify-between text-(--muted)">
                 <span>GST (included)</span>
                 <span className="tabular-nums">{formatMoney(settleBillPreview.taxAmount)}</span>
               </div>
-              <div className="flex justify-between border-t border-[var(--border)] pt-2 text-base font-semibold">
+              <div className="flex justify-between border-t border-(--border) pt-2 text-base font-semibold">
                 <span>Amount Due</span>
                 <span className="tabular-nums">{formatMoney(settleBillPreview.totalDue)}</span>
               </div>
@@ -909,7 +950,7 @@ export default function PosPage() {
             {splitPay ? (
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Cash Part</label>
+                  <label className="mb-1 block text-xs text-(--muted)">Cash Part</label>
                   <input
                     type="number"
                     min={0}
@@ -917,12 +958,12 @@ export default function PosPage() {
                     value={splitCashAmt}
                     onChange={(e) => setSplitCashAmt(e.target.value)}
                     placeholder="0"
-                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+                    className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">UPI Remainder</label>
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] px-3 py-2 text-sm font-semibold tabular-nums">
+                  <label className="mb-1 block text-xs text-(--muted)">UPI Remainder</label>
+                  <div className="rounded-xl border border-(--border) bg-(--sidebar) px-3 py-2 text-sm font-semibold tabular-nums">
                     {formatMoney(Math.max(0, settleBillPreview.totalDue - (Number(splitCashAmt) || 0)))}
                   </div>
                 </div>
@@ -937,8 +978,8 @@ export default function PosPage() {
                       onClick={() => setPayMethod(m)}
                       className={`rounded-xl border py-2 text-xs font-semibold ${
                         payMethod === m
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]'
-                          : 'border-[var(--border)] bg-[var(--bg)]'
+                          ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
+                          : 'border-(--border) bg-(--bg)'
                       }`}
                     >
                       {m}
@@ -948,7 +989,7 @@ export default function PosPage() {
 
                 {payMethod === 'CASH' && (
                   <div>
-                    <label htmlFor="cash-tendered" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    <label htmlFor="cash-tendered" className="mb-1 block text-xs font-medium text-(--muted)">
                       Cash Tendered
                     </label>
                     <input
@@ -958,7 +999,7 @@ export default function PosPage() {
                       placeholder={String(settleBillPreview.totalDue)}
                       value={tendered}
                       onChange={(e) => setTendered(e.target.value)}
-                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+                      className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm tabular-nums"
                     />
                   </div>
                 )}
@@ -969,18 +1010,18 @@ export default function PosPage() {
               type="button"
               disabled={checkoutMut.isPending}
               onClick={() => checkoutMut.mutate()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
             >
               <Check className="h-4 w-4" />
               {checkoutMut.isPending ? 'Processing...' : 'Complete Payment'}
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-(--border) pt-3">
               {settleOrder.items.length > 1 && (
                 <button
                   type="button"
                   onClick={() => splitFirstMut.mutate()}
-                  className="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--sidebar)]"
+                  className="rounded-lg border border-(--border) px-2.5 py-1.5 text-xs font-medium hover:bg-(--sidebar)"
                 >
                   Split 1st Item
                 </button>
@@ -988,7 +1029,7 @@ export default function PosPage() {
               <select
                 value={transferTableId}
                 onChange={(e) => setTransferTableId(e.target.value)}
-                className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-xs"
+                className="rounded-lg border border-(--border) bg-(--bg) px-2 py-1.5 text-xs"
               >
                 <option value="">Transfer table...</option>
                 {allTables
@@ -1021,68 +1062,16 @@ export default function PosPage() {
       >
         <div className="space-y-4">
           {receiptData ? (
-            <div className="mx-auto max-w-xs rounded-xl border border-[var(--border)] bg-white p-4 font-mono text-xs text-stone-900">
-              <div className="text-center">
-                <div className="text-sm font-bold">{receiptData.branch.name}</div>
-                {receiptData.branch.address && <div className="text-[11px] text-stone-600">{receiptData.branch.address}</div>}
-                {receiptData.branch.gstin && <div className="text-[11px] text-stone-600">GSTIN: {receiptData.branch.gstin}</div>}
-              </div>
-              <div className="my-2 border-y border-dashed border-stone-300 py-1.5 text-[11px]">
-                <div className="flex justify-between">
-                  <span>Bill: {receiptData.orderNumber}</span>
-                  <span>{receiptData.table?.name ?? 'Takeaway'}</span>
-                </div>
-                <div className="text-stone-500">{new Date(receiptData.createdAt).toLocaleString()}</div>
-              </div>
-              <div className="space-y-1">
-                {receiptData.items.map((it) => (
-                  <div key={it.id} className="flex justify-between">
-                    <span>
-                      {it.quantity}× {it.name}
-                      {it.modifiers.length > 0 ? ` (${it.modifiers.map((m) => m.name).join(', ')})` : ''}
-                    </span>
-                    <span className="tabular-nums">{formatMoney(it.unitPrice * it.quantity)}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="my-2 space-y-0.5 border-t border-dashed border-stone-300 pt-2">
-                <div className="flex justify-between">
-                  <span>Subtotal</span>
-                  <span className="tabular-nums">{formatMoney(receiptData.subtotal)}</span>
-                </div>
-                {receiptData.discountAmount > 0 && (
-                  <div className="flex justify-between">
-                    <span>Discount</span>
-                    <span className="tabular-nums">-{formatMoney(receiptData.discountAmount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-stone-600">
-                  <span>GST Included</span>
-                  <span className="tabular-nums">{formatMoney(receiptData.taxAmount)}</span>
-                </div>
-                {receiptData.tipAmount > 0 && (
-                  <div className="flex justify-between">
-                    <span>Tip</span>
-                    <span className="tabular-nums">{formatMoney(receiptData.tipAmount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-stone-300 pt-1 text-sm font-bold">
-                  <span>TOTAL</span>
-                  <span className="tabular-nums">{formatMoney(receiptData.totalAmount)}</span>
-                </div>
-              </div>
-              <div className="mt-3 text-center text-[11px] text-stone-500">
-                Thank you for visiting Growwvia Café!
-              </div>
-            </div>
+            <GrowwviaReceipt data={receiptData} />
           ) : (
-            <p className="text-center text-xs text-[var(--muted)]">Loading receipt...</p>
+            <p className="text-center text-xs text-(--muted)">Loading receipt...</p>
           )}
           <div className="no-print flex justify-center gap-3">
             <button
               type="button"
+              disabled={!receiptData}
               onClick={() => window.print()}
-              className="flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-fg)]"
+              className="flex items-center gap-2 rounded-xl bg-(--primary) px-4 py-2 text-sm font-semibold text-(--primary-fg) disabled:opacity-50"
             >
               <Printer className="h-4 w-4" />
               Print Receipt
@@ -1090,7 +1079,7 @@ export default function PosPage() {
             <button
               type="button"
               onClick={() => setReceiptOrderId(null)}
-              className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-medium"
+              className="rounded-xl border border-(--border) px-4 py-2 text-sm font-medium"
             >
               Done
             </button>
@@ -1113,7 +1102,7 @@ export default function PosPage() {
             className="space-y-4"
           >
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+              <label className="mb-1 block text-xs font-medium text-(--muted)">
                 Opening Float (Cash in Drawer)
               </label>
               <input
@@ -1122,13 +1111,13 @@ export default function PosPage() {
                 min={0}
                 value={openingFloat}
                 onChange={(e) => setOpeningFloat(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <button
               type="submit"
               disabled={openShiftMut.isPending}
-              className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+              className="w-full rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
             >
               Open Cash Shift
             </button>
@@ -1141,7 +1130,7 @@ export default function PosPage() {
             }}
             className="space-y-4"
           >
-            <div className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
+            <div className="space-y-1.5 rounded-xl border border-(--border) bg-(--bg) p-3 text-xs">
               <div className="flex justify-between">
                 <span>Opening Float</span>
                 <span className="tabular-nums">{formatMoney(cashShift.openingFloat)}</span>
@@ -1154,13 +1143,13 @@ export default function PosPage() {
                 <span>Refunds</span>
                 <span className="tabular-nums">-{formatMoney(cashShift.refunds)}</span>
               </div>
-              <div className="flex justify-between border-t border-[var(--border)] pt-2 text-sm font-semibold">
+              <div className="flex justify-between border-t border-(--border) pt-2 text-sm font-semibold">
                 <span>Expected Cash</span>
                 <span className="tabular-nums">{formatMoney(cashShift.expectedCash)}</span>
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+              <label className="mb-1 block text-xs font-medium text-(--muted)">
                 Counted Cash in Drawer
               </label>
               <input
@@ -1170,13 +1159,13 @@ export default function PosPage() {
                 value={countedCash}
                 onChange={(e) => setCountedCash(e.target.value)}
                 placeholder={String(cashShift.expectedCash)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <button
               type="submit"
               disabled={closeShiftMut.isPending}
-              className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+              className="w-full rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
             >
               Close & Reconcile Shift
             </button>
@@ -1184,5 +1173,12 @@ export default function PosPage() {
         )}
       </ModalDialog>
     </div>
+
+    {receiptData && (
+      <div id="growwvia-print-sheet" className="hidden print:block">
+        <GrowwviaReceipt data={receiptData} />
+      </div>
+    )}
+    </>
   );
 }

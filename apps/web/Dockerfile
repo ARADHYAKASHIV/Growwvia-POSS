@@ -1,18 +1,17 @@
 FROM node:22-alpine AS base
 WORKDIR /app
-RUN corepack enable
 
-COPY package.json pnpm-workspace.yaml ./
+COPY package.json ./
 COPY packages/types/package.json packages/types/
 COPY apps/web/package.json apps/web/
-RUN pnpm install --frozen-lockfile || pnpm install
+RUN npm install
 
 COPY packages/types packages/types
 COPY apps/web apps/web
 
 ENV BACKEND_INTERNAL_URL=http://backend:4000
-RUN pnpm --filter @growwvia/types build
-RUN pnpm --filter @growwvia/web build
+RUN npm --workspace=@growwvia/types run build
+RUN npm --workspace=@growwvia/web run build
 
 EXPOSE 3000
-CMD ["pnpm", "--filter", "@growwvia/web", "start"]
+CMD ["npm", "--workspace=@growwvia/web", "run", "start"]

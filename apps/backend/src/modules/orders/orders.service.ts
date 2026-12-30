@@ -89,10 +89,18 @@ export class OrdersService {
     const isQr = input.type === 'QR_ORDER';
     const orderNumber = `GW-${Date.now().toString().slice(-6)}`;
 
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const todayCount = await this.prisma.order.count({
+      where: { branchId, createdAt: { gte: startOfDay } },
+    });
+    const tokenNumber = 101 + todayCount;
+
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
           orderNumber,
+          tokenNumber,
           branchId,
           tableId: input.tableId ?? null,
           staffId,

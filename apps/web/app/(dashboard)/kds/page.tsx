@@ -17,6 +17,7 @@ interface KotTicket {
   order: {
     id: string;
     orderNumber: string;
+    tokenNumber?: number | null;
     type: string;
     guestName?: string | null;
     table?: { name: string } | null;
@@ -194,8 +195,13 @@ export default function KdsPage() {
                     >
                       <div className="mb-2 flex items-center justify-between">
                         <div>
-                          <div className="text-base font-semibold">
-                            {k.order.table?.name ?? k.order.type} · {k.order.orderNumber}
+                          <div className="flex items-center gap-2 text-base font-semibold">
+                            {k.order.tokenNumber && (
+                              <span className="rounded-md bg-[var(--primary)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--primary-fg)] tabular-nums">
+                                #{k.order.tokenNumber}
+                              </span>
+                            )}
+                            <span>{k.order.table?.name ?? k.order.type} · {k.order.orderNumber}</span>
                           </div>
                           <div className="text-xs text-[var(--muted)]">{k.station}</div>
                         </div>

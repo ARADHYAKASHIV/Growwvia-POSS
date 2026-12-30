@@ -1,8 +1,9 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Coffee, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { BellRing, CheckCircle2, Coffee, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { io } from 'socket.io-client';
 import { toast } from 'sonner';
 import { apiFetch, formatMoney } from '@/lib/api';
 
@@ -26,7 +27,29 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
   const { token } = use(params);
   const [cart, setCart] = useState<Record<string, { name: string; price: number; qty: number }>>({});
   const [guestName, setGuestName] = useState('');
-  const [submittedOrder, setSubmittedOrder] = useState<string | null>(null);
+  const [submittedOrder, setSubmittedOrder] = useState<{
+    id: string;
+    orderNumber: string;
+    tokenNumber?: number | null;
+  } | null>(null);
+  const [orderReady, setOrderReady] = useState(false);
+
+  useEffect(() => {
+    if (!submittedOrder) return;
+    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const socket = io(url, { transports: ['websocket', 'polling'] });
+    socket.on('order.ready', (payload: { orderId: string; tokenNumber?: number | null }) => {
+      if (payload.orderId === submittedOrder.id) {
+        setOrderReady(true);
+        toast.success(
+          `Your order (Token #${payload.tokenNumber ?? submittedOrder.tokenNumber ?? ''}) is ready!`,
+        );
+      }
+    });
+    return () => {
+      socket.disconnect();
+    };
+  }, [submittedOrder]);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['qr-menu', token],
@@ -35,21 +58,29 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
 
   const submitMut = useMutation({
     mutationFn: () =>
-      apiFetch<{ orderNumber: string }>(`/v1/public/qr/${token}/orders`, {
-        method: 'POST',
-        body: JSON.stringify({
-          guestName: guestName || undefined,
-          items: Object.entries(cart).map(([menuItemId, c]) => ({
-            menuItemId,
-            quantity: c.qty,
-            modifierIds: [],
-          })),
-        }),
-      }),
+      apiFetch<{ id: string; orderNumber: string; tokenNumber?: number | null }>(
+        `/v1/public/qr/${token}/orders`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            guestName: guestName || undefined,
+            items: Object.entries(cart).map(([menuItemId, c]) => ({
+              menuItemId,
+              quantity: c.qty,
+              modifierIds: [],
+            })),
+          }),
+        },
+      ),
     onSuccess: (res) => {
-      setSubmittedOrder(res.orderNumber);
+      setSubmittedOrder(res);
+      setOrderReady(false);
       setCart({});
-      toast.success('Order sent to Growwvia Café!');
+      toast.success(
+        res.tokenNumber
+          ? `Order sent! Your Token is #${res.tokenNumber}`
+          : 'Order sent to Growwvia Café!',
+      );
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not place order'),
   });
@@ -107,15 +138,39 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
       </header>
 
       {submittedOrder ? (
-        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6 text-center text-emerald-950">
-          <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
-          <h2 className="text-base font-semibold">Order {submittedOrder} Received!</h2>
-          <p className="mt-1 text-xs">
-            Our baristas & kitchen team are reviewing your order now.
-          </p>
+        <div
+          className={`rounded-2xl border p-6 text-center ${
+            orderReady
+              ? 'border-emerald-500 bg-emerald-600 text-white'
+              : 'border-emerald-300 bg-emerald-50 text-emerald-950'
+          }`}
+        >
+          {orderReady ? (
+            <BellRing className="mx-auto mb-2 h-9 w-9 animate-bounce" />
+          ) : (
+            <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
+          )}
+          {submittedOrder.tokenNumber && (
+            <div className="my-2 inline-block rounded-xl bg-black/10 px-4 py-1.5 font-mono text-2xl font-bold tabular-nums">
+              Token #{submittedOrder.tokenNumber}
+            </div>
+          )}
+          <h2 className="text-base font-semibold">
+            {orderReady
+              ? 'Your Order is Ready! Please collect at the counter.'
+              : `Order ${submittedOrder.orderNumber} Received!`}
+          </h2>
+          {!orderReady && (
+            <p className="mt-1 text-xs">
+              Keep this page open — we will notify you here as soon as your order is ready.
+            </p>
+          )}
           <button
             type="button"
-            onClick={() => setSubmittedOrder(null)}
+            onClick={() => {
+              setSubmittedOrder(null);
+              setOrderReady(false);
+            }}
             className="mt-4 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
           >
             Order More Items

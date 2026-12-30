@@ -18,6 +18,7 @@ services:
       retries: 10
 
   backend:
+    image: growwvia-poss-backend:latest
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
@@ -37,6 +38,7 @@ services:
       - "4000:4000"
 
   web:
+    image: growwvia-poss-web:latest
     build:
       context: .
       dockerfile: apps/web/Dockerfile

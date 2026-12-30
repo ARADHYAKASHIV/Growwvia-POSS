@@ -135,6 +135,32 @@ dialog.gw-dialog::backdrop {
 }
 
 @media print {
+  @page {
+    margin: 6mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #growwvia-print-sheet,
+  #growwvia-print-sheet * {
+    visibility: visible !important;
+  }
+
+  #growwvia-print-sheet {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    width: 80mm;
+    max-width: 100%;
+    background: #ffffff !important;
+    color: #1c1410 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   .no-print {
     display: none !important;
   }

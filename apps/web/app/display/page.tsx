@@ -12,6 +12,14 @@ interface DisplayPayload {
   totalDue: number;
 }
 
+interface ReadyCallout {
+  orderId: string;
+  orderNumber: string;
+  tokenNumber: number | null;
+  tableName?: string | null;
+  guestName?: string | null;
+}
+
 export default function CustomerDisplayPage() {
   const [cart, setCart] = useState<DisplayPayload>({
     items: [],
@@ -19,6 +27,7 @@ export default function CustomerDisplayPage() {
     taxAmount: 0,
     totalDue: 0,
   });
+  const [readyTokens, setReadyTokens] = useState<ReadyCallout[]>([]);
 
   useEffect(() => {
     const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -26,6 +35,27 @@ export default function CustomerDisplayPage() {
     socket.on('display.cart', (payload: DisplayPayload) => {
       if (payload && Array.isArray(payload.items)) {
         setCart(payload);
+      }
+    });
+    socket.on('order.ready', (payload: ReadyCallout) => {
+      if (!payload?.orderId) return;
+      setReadyTokens((prev) => [
+        payload,
+        ...prev.filter((p) => p.orderId !== payload.orderId).slice(0, 5),
+      ]);
+      try {
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 660;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch {
+        // ignore audio context block
       }
     });
     return () => {
@@ -50,7 +80,31 @@ export default function CustomerDisplayPage() {
         </span>
       </header>
 
-      <main className="my-8 flex-1">
+      <main className="my-8 flex-1 space-y-6">
+        {readyTokens.length > 0 && (
+          <section className="mx-auto max-w-2xl rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              Ready for Collection — Please Collect at Counter
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              {readyTokens.map((t) => (
+                <div
+                  key={t.orderId}
+                  className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-white shadow-xs"
+                >
+                  <span className="font-mono text-xl font-bold tabular-nums">
+                    {t.tokenNumber ? `#${t.tokenNumber}` : t.orderNumber}
+                  </span>
+                  {(t.guestName || t.tableName) && (
+                    <span className="text-xs opacity-90">
+                      · {t.guestName ?? `Table ${t.tableName}`}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         {cart.items.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center py-24 text-center">
             <Coffee className="mb-4 h-12 w-12 text-[var(--primary)] opacity-75" />
