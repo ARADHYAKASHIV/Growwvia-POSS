@@ -3,13 +3,24 @@ import { Server } from 'socket.io';
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+    origin: true,
     credentials: true,
   },
 })
 export class RealtimeGateway {
   @WebSocketServer()
   server!: Server;
+
+  private lastDisplayCart: unknown = {
+    items: [],
+    subtotal: 0,
+    taxAmount: 0,
+    totalDue: 0,
+  };
+
+  getLastDisplayCart() {
+    return this.lastDisplayCart;
+  }
 
   emitOrderUpdated(orderId: string, event = 'order.updated') {
     this.server?.emit(event, { orderId, ts: Date.now() });
@@ -24,6 +35,7 @@ export class RealtimeGateway {
   }
 
   emitDisplayCart(payload: unknown) {
+    this.lastDisplayCart = payload;
     this.server?.emit('display.cart', payload);
   }
 
@@ -35,5 +47,9 @@ export class RealtimeGateway {
     guestName?: string | null;
   }) {
     this.server?.emit('order.ready', { ...payload, ts: Date.now() });
+  }
+
+  emitOrderServed(orderId: string) {
+    this.server?.emit('order.served', { orderId, ts: Date.now() });
   }
 }

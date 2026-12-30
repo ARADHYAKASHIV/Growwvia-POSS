@@ -72,12 +72,12 @@ export default function StaffPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Staff & PIN Access</h1>
-          <p className="text-xs text-[var(--muted)]">Manage café team accounts, roles, and 4-digit terminal PINs</p>
+          <p className="text-xs text-()">Manage café team accounts, roles, and 4-digit terminal PINs</p>
         </div>
         <button
           type="button"
           onClick={() => setOpenAdd(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-fg)]"
+          className="flex items-center gap-1.5 rounded-xl bg-() px-4 py-2 text-xs font-semibold text-()"
         >
           <UserPlus className="h-4 w-4" /> Add Staff
         </button>
@@ -85,18 +85,18 @@ export default function StaffPage() {
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {(staff ?? []).map((s) => (
-          <div key={s.id} className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div key={s.id} className="rounded-2xl border border-() bg-() p-4">
             <div className="flex items-start justify-between">
               <div>
                 <div className="font-semibold">{s.name}</div>
-                <div className="text-xs text-[var(--muted)]">{s.email}</div>
+                <div className="text-xs text-()">{s.email}</div>
               </div>
-              <span className="rounded-full bg-[var(--sidebar)] px-2.5 py-0.5 text-xs font-medium">
+              <span className="rounded-full bg-() px-2.5 py-0.5 text-xs font-medium">
                 {s.role.name}
               </span>
             </div>
             <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="font-mono text-[var(--muted)]">PIN: {s.pin ?? '—'}</span>
+              <span className="font-mono text-()">PIN: {s.pin ?? '—'}</span>
               <button
                 type="button"
                 onClick={() => toggleMut.mutate(s.id)}
@@ -113,18 +113,18 @@ export default function StaffPage() {
 
       <ModalDialog open={openAdd} onClose={() => setOpenAdd(false)} title="Add Staff Member">
         <form onSubmit={(e) => { e.preventDefault(); addMut.mutate(); }} className="space-y-3">
-          <input required placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-          <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
+          <input required placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm" />
+          <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm" />
           <div className="grid grid-cols-2 gap-3">
-            <input required type="password" minLength={4} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-            <input pattern="\d{4}" maxLength={4} placeholder="4-digit PIN" value={pin} onChange={(e) => setPin(e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums" />
+            <input required type="password" minLength={4} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm" />
+            <input pattern="\d{4}" maxLength={4} placeholder="4-digit PIN" value={pin} onChange={(e) => setPin(e.target.value)} className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm tabular-nums" />
           </div>
-          <select value={roleId || roles?.[0]?.id || ''} onChange={(e) => setRoleId(e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm">
+          <select value={roleId || roles?.[0]?.id || ''} onChange={(e) => setRoleId(e.target.value)} className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm">
             {(roles ?? []).map((r) => (
               <option key={r.id} value={r.id}>{r.name}</option>
             ))}
           </select>
-          <button type="submit" disabled={addMut.isPending} className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]">Create Account</button>
+          <button type="submit" disabled={addMut.isPending} className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()">Create Account</button>
         </form>
       </ModalDialog>
     </div>

@@ -1,3 +1,4 @@
+
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PERMISSIONS } from '@growwvia/types';
@@ -354,6 +355,44 @@ async function main() {
       kitchenStation: 'Hot Kitchen',
       isVeg: false,
       prepTimeMinutes: 14,
+    },
+  });
+
+  await prisma.customer.create({
+    data: {
+      branchId: branch.id,
+      name: 'Rohan Verma',
+      phone: '9876543210',
+      email: 'rohan@example.com',
+      loyaltyPoints: 120,
+      coffeePassBalance: 5,
+    },
+  });
+
+  await prisma.coupon.create({
+    data: {
+      branchId: branch.id,
+      code: 'CAFE10',
+      type: 'PERCENT',
+      value: 10,
+      minOrder: 200,
+    },
+  });
+
+  await prisma.giftCard.create({
+    data: {
+      branchId: branch.id,
+      code: 'GW-GIFT500',
+      balance: 500,
+    },
+  });
+
+  await prisma.supplier.create({
+    data: {
+      branchId: branch.id,
+      name: 'Chikmagalur Roasters',
+      phone: '+91 98450 11223',
+      email: 'orders@chikmagalurroasters.in',
     },
   });
 

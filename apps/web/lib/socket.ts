@@ -3,10 +3,23 @@
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 
+export function getSocketUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (!configured || (configured.includes('localhost') && host !== 'localhost' && host !== '127.0.0.1')) {
+      return `${window.location.protocol}//${host}:4000`;
+    }
+  }
+  return configured || 'http://localhost:4000';
+}
+
 export function useRealtimeEvents(events: string[], onEvent: () => void) {
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    const socket = io(url, { withCredentials: true, transports: ['websocket', 'polling'] });
+    const socket = io(getSocketUrl(), {
+      withCredentials: true,
+      transports: ['websocket', 'polling'],
+    });
 
     for (const ev of events) {
       socket.on(ev, onEvent);

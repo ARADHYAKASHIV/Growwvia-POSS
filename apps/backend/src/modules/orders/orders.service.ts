@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { KotStatus, OrderAcceptance, OrderType } from '@prisma/client';
 import {
+  AddOrderItemsSchema,
   BillPreviewSchema,
   CheckoutSchema,
   computeBill,
@@ -152,6 +153,110 @@ export class OrdersService {
     return order;
   }
 
+  async addItemsToOrder(orderId: string, rawInput: unknown) {
+    const parsed = AddOrderItemsSchema.safeParse(rawInput);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { branch: true, items: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.status !== 'OPEN') throw new ConflictException('Only open orders can be updated');
+
+    const menuItemIds = [...new Set(parsed.data.items.map((i) => i.menuItemId))];
+    const dbItems = await this.prisma.menuItem.findMany({
+      where: { id: { in: menuItemIds }, isAvailable: true },
+      include: { modifierGroups: { include: { modifiers: true } } },
+    });
+    const itemMap = new Map(dbItems.map((i) => [i.id, i]));
+
+    const resolvedLines = parsed.data.items.map((line) => {
+      const dbItem = itemMap.get(line.menuItemId);
+      if (!dbItem) throw new BadRequestException(`Menu item ${line.menuItemId} is unavailable`);
+      const allowedMods = new Map(
+        dbItem.modifierGroups.flatMap((g) => g.modifiers.map((m) => [m.id, m])),
+      );
+      const mods = line.modifierIds.map((mid) => {
+        const mod = allowedMods.get(mid);
+        if (!mod) throw new BadRequestException(`Invalid modifier ${mid} for ${dbItem.name}`);
+        return mod;
+      });
+      const modSum = mods.reduce((s, m) => round2(s + m.priceDelta), 0);
+      return {
+        dbItem,
+        mods,
+        unitPrice: round2(dbItem.price + modSum),
+        quantity: line.quantity,
+        kitchenNote: line.kitchenNote,
+      };
+    });
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const createdItems = [];
+      for (const l of resolvedLines) {
+        const item = await tx.orderItem.create({
+          data: {
+            orderId,
+            menuItemId: l.dbItem.id,
+            name: l.dbItem.name,
+            unitPrice: l.unitPrice,
+            taxRatePercent: l.dbItem.taxRatePercent,
+            quantity: l.quantity,
+            kitchenNote: l.kitchenNote,
+            modifiers: {
+              create: l.mods.map((m) => ({ name: m.name, priceDelta: m.priceDelta })),
+            },
+          },
+          include: { menuItem: true },
+        });
+        createdItems.push(item);
+      }
+
+      const allLines = [
+        ...order.items.map((i) => ({
+          unitPrice: i.unitPrice,
+          quantity: i.quantity,
+          taxRatePercent: i.taxRatePercent,
+        })),
+        ...createdItems.map((i) => ({
+          unitPrice: i.unitPrice,
+          quantity: i.quantity,
+          taxRatePercent: i.taxRatePercent,
+        })),
+      ];
+      const bill = computeBill({
+        lines: allLines,
+        discountPercent: order.discountPercent,
+        tip: order.tipAmount,
+        serviceChargePercent: order.branch.serviceChargePercent,
+      });
+
+      const saved = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          subtotal: bill.subtotal,
+          taxAmount: bill.taxAmount,
+          totalAmount: bill.totalDue,
+        },
+        include: { table: true, items: { include: { modifiers: true } } },
+      });
+
+      await this.createStationKots(
+        tx,
+        order.id,
+        `${order.orderNumber}-${Date.now().toString().slice(-3)}`,
+        createdItems,
+      );
+      return saved;
+    });
+
+    this.realtime.emitOrderUpdated(orderId);
+    this.realtime.emitKotUpdated(orderId, 'kot.created');
+    if (order.tableId) this.realtime.emitTableUpdated(order.tableId);
+    return updated;
+  }
+
   private async createStationKots(
     tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0],
     orderId: string,
@@ -209,6 +314,21 @@ export class OrdersService {
     return updated;
   }
 
+  private async resolveCoupon(branchId: string, couponCode?: string, subtotal = 0) {
+    if (!couponCode?.trim()) return null;
+    const code = couponCode.trim().toUpperCase();
+    const coupon = await this.prisma.coupon.findUnique({
+      where: { branchId_code: { branchId, code } },
+    });
+    if (!coupon || !coupon.isActive) {
+      throw new BadRequestException(`Invalid or inactive coupon: ${code}`);
+    }
+    if (subtotal < coupon.minOrder) {
+      throw new BadRequestException(`Minimum order of ${coupon.minOrder} required for ${code}`);
+    }
+    return coupon;
+  }
+
   private isHappyHourActive(branch: {
     happyHourEnabled: boolean;
     happyHourStart: string;
@@ -230,25 +350,51 @@ export class OrdersService {
     });
     if (!order) throw new NotFoundException('Order not found');
 
+    const lines = order.items.map((i) => ({
+      unitPrice: i.unitPrice,
+      quantity: i.quantity,
+      taxRatePercent: i.taxRatePercent,
+    }));
+    const baseBill = computeBill({ lines });
+    const coupon = await this.resolveCoupon(
+      order.branchId,
+      parsed.data.couponCode,
+      baseBill.subtotal,
+    );
+
     const hhPct =
-      !parsed.data.discountPercent && this.isHappyHourActive(order.branch)
+      !parsed.data.discountPercent && !coupon && this.isHappyHourActive(order.branch)
         ? order.branch.happyHourPercent
         : 0;
 
+    const discountPercent =
+      parsed.data.discountPercent ??
+      (coupon?.type === 'PERCENT' ? coupon.value : order.discountPercent || hhPct);
+    const discountFlat =
+      (parsed.data.discountFlat ?? 0) + (coupon?.type === 'FIXED' ? coupon.value : 0);
+
+    let loyaltyDiscount = 0;
+    if (parsed.data.customerId && (parsed.data.loyaltyPointsToRedeem ?? 0) > 0) {
+      const cust = await this.prisma.customer.findUnique({
+        where: { id: parsed.data.customerId },
+      });
+      if (!cust) throw new NotFoundException('Customer not found');
+      const usablePts = Math.min(cust.loyaltyPoints, parsed.data.loyaltyPointsToRedeem ?? 0);
+      loyaltyDiscount = round2(usablePts * 0.5);
+    }
+
     const bill = computeBill({
-      lines: order.items.map((i) => ({
-        unitPrice: i.unitPrice,
-        quantity: i.quantity,
-        taxRatePercent: i.taxRatePercent,
-      })),
-      discountPercent: parsed.data.discountPercent ?? (order.discountPercent || hhPct),
-      discountFlat: parsed.data.discountFlat,
+      lines,
+      discountPercent,
+      discountFlat: round2(discountFlat + loyaltyDiscount),
       tip: parsed.data.tip ?? order.tipAmount,
       serviceChargePercent: order.branch.serviceChargePercent,
     });
 
     return {
       ...bill,
+      loyaltyDiscount,
+      couponApplied: coupon?.code ?? null,
       happyHourApplied: hhPct > 0,
       paidAmount: order.paidAmount,
       balanceDue: round2(Math.max(0, bill.totalDue - order.paidAmount)),
@@ -272,19 +418,40 @@ export class OrdersService {
       throw new ConflictException(`Order is already ${order.status}`);
     }
 
+    const lines = order.items.map((i) => ({
+      unitPrice: i.unitPrice,
+      quantity: i.quantity,
+      taxRatePercent: i.taxRatePercent,
+    }));
+    const baseBill = computeBill({ lines });
+    const coupon = await this.resolveCoupon(order.branchId, input.couponCode, baseBill.subtotal);
+
     const hhPct =
-      !input.discountPercent && !input.discountFlat && this.isHappyHourActive(order.branch)
+      !input.discountPercent && !input.discountFlat && !coupon && this.isHappyHourActive(order.branch)
         ? order.branch.happyHourPercent
         : 0;
 
+    const discountPercent =
+      input.discountPercent ?? (coupon?.type === 'PERCENT' ? coupon.value : hhPct);
+    const discountFlat =
+      (input.discountFlat ?? 0) + (coupon?.type === 'FIXED' ? coupon.value : 0);
+
+    let redeemedPoints = 0;
+    let loyaltyDiscount = 0;
+    if (input.customerId && (input.loyaltyPointsToRedeem ?? 0) > 0) {
+      const cust = await this.prisma.customer.findUnique({ where: { id: input.customerId } });
+      if (!cust) throw new NotFoundException('Customer not found');
+      if (cust.loyaltyPoints < (input.loyaltyPointsToRedeem ?? 0)) {
+        throw new BadRequestException('Insufficient loyalty points');
+      }
+      redeemedPoints = input.loyaltyPointsToRedeem ?? 0;
+      loyaltyDiscount = round2(redeemedPoints * 0.5);
+    }
+
     const bill = computeBill({
-      lines: order.items.map((i) => ({
-        unitPrice: i.unitPrice,
-        quantity: i.quantity,
-        taxRatePercent: i.taxRatePercent,
-      })),
-      discountPercent: input.discountPercent ?? hhPct,
-      discountFlat: input.discountFlat ?? 0,
+      lines,
+      discountPercent,
+      discountFlat: round2(discountFlat + loyaltyDiscount),
       tip: input.tip ?? 0,
       serviceChargePercent: order.branch.serviceChargePercent,
     });
@@ -303,6 +470,15 @@ export class OrdersService {
       if (p.method !== 'CASH' && applied > remaining + 0.01) {
         throw new BadRequestException(`${p.method} payment exceeds balance due`);
       }
+      if (p.method === 'GIFT_CARD') {
+        const code = p.reference?.trim().toUpperCase();
+        if (!code) throw new BadRequestException('Gift card code is required');
+        const gc = await this.prisma.giftCard.findUnique({ where: { code } });
+        if (!gc || !gc.isActive) throw new BadRequestException('Invalid or inactive gift card');
+        if (gc.balance < applied) {
+          throw new BadRequestException(`Gift card balance (${gc.balance}) is less than ${applied}`);
+        }
+      }
       const tendered = p.method === 'CASH' ? round2(p.tendered ?? applied) : null;
       if (tendered !== null && tendered < applied) {
         throw new BadRequestException('Cash tendered cannot be less than applied amount');
@@ -314,7 +490,7 @@ export class OrdersService {
         amount: applied,
         tendered,
         changeGiven,
-        reference: p.reference,
+        reference: p.reference?.trim().toUpperCase(),
       });
     }
 
@@ -322,8 +498,25 @@ export class OrdersService {
       order.paidAmount + settledPayments.reduce((s, p) => round2(s + p.amount), 0),
     );
     const fullyPaid = newPaidAmount >= bill.totalDue - 0.01;
+    const earnedPoints = fullyPaid && input.customerId ? Math.floor(bill.totalDue / 50) : 0;
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      for (const p of settledPayments) {
+        if (p.method === 'GIFT_CARD' && p.reference) {
+          await tx.giftCard.update({
+            where: { code: p.reference },
+            data: { balance: { decrement: p.amount } },
+          });
+        }
+      }
+
+      if (input.customerId && (redeemedPoints > 0 || earnedPoints > 0)) {
+        await tx.customer.update({
+          where: { id: input.customerId },
+          data: { loyaltyPoints: { increment: earnedPoints - redeemedPoints } },
+        });
+      }
+
       await tx.payment.createMany({
         data: settledPayments.map((p) => ({
           orderId,
@@ -338,6 +531,8 @@ export class OrdersService {
       const savedOrder = await tx.order.update({
         where: { id: orderId },
         data: {
+          couponCode: coupon?.code ?? order.couponCode,
+          customerId: input.customerId ?? order.customerId,
           subtotal: bill.subtotal,
           discountPercent: bill.discountPercent,
           discountAmount: bill.discountAmount,
@@ -363,7 +558,6 @@ export class OrdersService {
             data: { status: 'AVAILABLE', occupiedAt: null },
           });
         }
-        // Auto-deduct recipe ingredients on settlement
         for (const item of order.items) {
           for (const recipe of item.menuItem.recipeItems) {
             const deductQty = round2(recipe.quantity * item.quantity);
@@ -393,6 +587,7 @@ export class OrdersService {
       order: updated,
       payments: settledPayments,
       changeDue: settledPayments.reduce((s, p) => round2(s + (p.changeGiven ?? 0)), 0),
+      earnedPoints,
       fullyPaid,
     };
   }

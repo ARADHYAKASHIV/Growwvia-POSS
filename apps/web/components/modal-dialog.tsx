@@ -59,7 +59,7 @@ export function ModalDialog({ open, onClose, title, children }: ModalDialogProps
       aria-labelledby={titleId}
       className="gw-dialog"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+      <div className="flex items-center justify-between border-b border-() px-5 py-4">
         <h2 id={titleId} className="text-lg font-semibold">
           {title}
         </h2>
@@ -67,7 +67,7 @@ export function ModalDialog({ open, onClose, title, children }: ModalDialogProps
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className="rounded-lg p-1.5 text-[var(--muted)] hover:bg-[var(--sidebar)] hover:text-[var(--fg)]"
+          className="rounded-lg p-1.5 text-() hover:bg-() hover:text-()"
         >
           <X className="h-5 w-5" />
         </button>

@@ -58,24 +58,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
+    <div className="flex min-h-screen items-center justify-center bg-() p-4">
+      <div className="w-full max-w-md rounded-2xl border border-() bg-() p-6 shadow-sm">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-fg)]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-() text-()">
             <Coffee className="h-6 w-6" />
           </div>
           <div>
             <h1 className="text-xl font-semibold">Growwvia Café & Bistro</h1>
-            <p className="text-xs text-[var(--muted)]">Sign in to start POS terminal</p>
+            <p className="text-xs text-()">Sign in to start POS terminal</p>
           </div>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 rounded-xl bg-[var(--sidebar)] p-1 text-sm">
+        <div className="mb-5 grid grid-cols-2 rounded-xl bg-() p-1 text-sm">
           <button
             type="button"
             onClick={() => setMode('pin')}
             className={`rounded-lg py-2 font-medium transition-colors ${
-              mode === 'pin' ? 'bg-[var(--card)] shadow-xs' : 'text-[var(--muted)]'
+              mode === 'pin' ? 'bg-() shadow-xs' : 'text-()'
             }`}
           >
             Staff PIN
@@ -84,7 +84,7 @@ export default function LoginPage() {
             type="button"
             onClick={() => setMode('email')}
             className={`rounded-lg py-2 font-medium transition-colors ${
-              mode === 'email' ? 'bg-[var(--card)] shadow-xs' : 'text-[var(--muted)]'
+              mode === 'email' ? 'bg-() shadow-xs' : 'text-()'
             }`}
           >
             Email & Password
@@ -99,8 +99,8 @@ export default function LoginPage() {
                   key={i}
                   className={`flex h-12 w-12 items-center justify-center rounded-xl border text-lg font-semibold tabular-nums ${
                     pin[i]
-                      ? 'border-[var(--primary)] bg-[var(--sidebar)]'
-                      : 'border-[var(--border)] bg-[var(--bg)]'
+                      ? 'border-() bg-()'
+                      : 'border-() bg-()'
                   }`}
                 >
                   {pin[i] ? '•' : ''}
@@ -115,7 +115,7 @@ export default function LoginPage() {
                   type="button"
                   disabled={loading}
                   onClick={() => pressDigit(d)}
-                  className="h-12 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-base font-semibold tabular-nums hover:bg-[var(--sidebar)] active:scale-[0.98]"
+                  className="h-12 rounded-xl border border-() bg-() text-base font-semibold tabular-nums hover:bg-() active:scale-[0.98]"
                 >
                   {d}
                 </button>
@@ -123,7 +123,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setPin('')}
-                className="h-12 rounded-xl border border-[var(--border)] text-xs font-medium text-[var(--muted)] hover:bg-[var(--sidebar)]"
+                className="h-12 rounded-xl border border-() text-xs font-medium text-() hover:bg-()"
               >
                 Clear
               </button>
@@ -131,7 +131,7 @@ export default function LoginPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => pressDigit('0')}
-                className="h-12 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-base font-semibold tabular-nums hover:bg-[var(--sidebar)]"
+                className="h-12 rounded-xl border border-() bg-() text-base font-semibold tabular-nums hover:bg-()"
               >
                 0
               </button>
@@ -139,13 +139,13 @@ export default function LoginPage() {
                 type="button"
                 aria-label="Backspace"
                 onClick={() => setPin((p) => p.slice(0, -1))}
-                className="flex h-12 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--sidebar)]"
+                className="flex h-12 items-center justify-center rounded-xl border border-() text-() hover:bg-()"
               >
                 <Delete className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="mt-4 text-center text-xs text-[var(--muted)]">
+            <p className="mt-4 text-center text-xs text-()">
               Seeded PINs: Owner <code className="font-semibold">1111</code> · Cashier{' '}
               <code className="font-semibold">2222</code> · Barista{' '}
               <code className="font-semibold">3333</code>
@@ -154,7 +154,7 @@ export default function LoginPage() {
         ) : (
           <form onSubmit={submitEmail} className="space-y-4">
             <div>
-              <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+              <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-()">
                 Email
               </label>
               <input
@@ -164,11 +164,11 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--primary)]"
+                className="gw-input w-full rounded-xl border border-() bg-() px-3.5 py-2.5 text-sm outline-none focus:border-()"
               />
             </div>
             <div>
-              <label htmlFor="login-pw" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+              <label htmlFor="login-pw" className="mb-1 block text-xs font-medium text-()">
                 Password
               </label>
               <input
@@ -179,13 +179,13 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--primary)]"
+                className="gw-input w-full rounded-xl border border-() bg-() px-3.5 py-2.5 text-sm outline-none focus:border-()"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)] hover:opacity-95 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-() py-2.5 text-sm font-semibold text-() hover:opacity-95 disabled:opacity-60"
             >
               <KeyRound className="h-4 w-4" />
               {loading ? 'Signing in...' : 'Sign in'}

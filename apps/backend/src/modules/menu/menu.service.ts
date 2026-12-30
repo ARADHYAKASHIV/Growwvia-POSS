@@ -18,7 +18,9 @@ export class MenuService {
                 include: { modifiers: true },
               },
               recipeItems: {
-                include: { ingredient: { select: { costPerUnit: true } } },
+                include: {
+                  ingredient: { select: { id: true, name: true, unit: true, costPerUnit: true } },
+                },
               },
             },
           },
@@ -105,6 +107,38 @@ export class MenuService {
       where: { id },
       data,
       include: { modifierGroups: { include: { modifiers: true } } },
+    });
+  }
+
+  async setItemRecipe(
+    menuItemId: string,
+    items: Array<{ ingredientId: string; quantity: number }>,
+  ) {
+    const existing = await this.prisma.menuItem.findUnique({ where: { id: menuItemId } });
+    if (!existing) throw new NotFoundException('Menu item not found');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.recipeIngredient.deleteMany({ where: { menuItemId } });
+      if (items.length > 0) {
+        await tx.recipeIngredient.createMany({
+          data: items.map((i) => ({
+            menuItemId,
+            ingredientId: i.ingredientId,
+            quantity: i.quantity,
+          })),
+        });
+      }
+    });
+
+    return this.prisma.menuItem.findUnique({
+      where: { id: menuItemId },
+      include: {
+        recipeItems: {
+          include: {
+            ingredient: { select: { id: true, name: true, unit: true, costPerUnit: true } },
+          },
+        },
+      },
     });
   }
 }

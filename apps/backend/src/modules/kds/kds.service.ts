@@ -84,6 +84,8 @@ export class KdsService {
           guestName: fullOrder.guestName,
         });
       }
+    } else if (nextStatus === 'SERVED') {
+      this.realtime.emitOrderServed(kot.orderId);
     }
     return this.prisma.kot.findUnique({ where: { id: kotId } });
   }

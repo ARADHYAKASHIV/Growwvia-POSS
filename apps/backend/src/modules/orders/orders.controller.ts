@@ -37,6 +37,12 @@ export class OrdersController {
     return this.ordersService.createOrder(req.user.branchId, req.user.id, body);
   }
 
+  @Post(':id/items')
+  @RequirePermission(PERMISSIONS.POS_ORDER)
+  addItems(@Param('id') id: string, @Body() body: unknown) {
+    return this.ordersService.addItemsToOrder(id, body);
+  }
+
   @Post(':id/accept')
   @RequirePermission(PERMISSIONS.ORDERS_ACCEPT)
   accept(@Param('id') id: string) {
@@ -64,6 +70,19 @@ export class OrdersController {
   @Get(':id/receipt')
   receipt(@Param('id') id: string) {
     return this.ordersService.getReceipt(id);
+  }
+
+  @Post(':id/buzz')
+  async buzzGuest(@Param('id') id: string) {
+    const order = await this.ordersService.getReceipt(id);
+    this.realtime.emitOrderReady({
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      tokenNumber: order.tokenNumber,
+      tableName: order.table?.name ?? null,
+      guestName: order.guestName,
+    });
+    return { ok: true };
   }
 
   @Post(':id/split')

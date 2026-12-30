@@ -136,13 +136,13 @@ export default function ReservationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Reservations & Waitlist</h1>
-          <p className="text-xs text-[var(--muted)]">Book tables in advance or manage walk-in queues</p>
+          <p className="text-xs text-()">Book tables in advance or manage walk-in queues</p>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setOpenWait(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-semibold"
+            className="flex items-center gap-1.5 rounded-xl border border-() bg-() px-3.5 py-2 text-xs font-semibold"
           >
             <Clock className="h-4 w-4" />
             Add to Waitlist
@@ -150,7 +150,7 @@ export default function ReservationsPage() {
           <button
             type="button"
             onClick={() => setOpenRes(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-fg)]"
+            className="flex items-center gap-1.5 rounded-xl bg-() px-3.5 py-2 text-xs font-semibold text-()"
           >
             <CalendarPlus className="h-4 w-4" />
             New Reservation
@@ -164,8 +164,8 @@ export default function ReservationsPage() {
           onClick={() => setTab('reservations')}
           className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${
             tab === 'reservations'
-              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]'
-              : 'border-[var(--border)] bg-[var(--card)]'
+              ? 'border-() bg-() text-()'
+              : 'border-() bg-()'
           }`}
         >
           Reservations ({reservations?.length ?? 0})
@@ -175,8 +175,8 @@ export default function ReservationsPage() {
           onClick={() => setTab('waitlist')}
           className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${
             tab === 'waitlist'
-              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]'
-              : 'border-[var(--border)] bg-[var(--card)]'
+              ? 'border-() bg-() text-()'
+              : 'border-() bg-()'
           }`}
         >
           Walk-in Waitlist ({waitlist?.filter((w) => w.status === 'WAITING').length ?? 0})
@@ -186,17 +186,17 @@ export default function ReservationsPage() {
       {tab === 'reservations' ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {(reservations ?? []).map((r) => (
-            <div key={r.id} className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+            <div key={r.id} className="rounded-2xl border border-() bg-() p-4">
               <div className="flex items-start justify-between">
                 <div>
                   <div className="font-semibold">{r.guestName}</div>
-                  <div className="text-xs text-[var(--muted)]">{r.guestPhone}</div>
+                  <div className="text-xs text-()">{r.guestPhone}</div>
                 </div>
-                <span className="rounded-full bg-[var(--sidebar)] px-2.5 py-0.5 text-[11px] font-semibold">
+                <span className="rounded-full bg-() px-2.5 py-0.5 text-[11px] font-semibold">
                   {r.status}
                 </span>
               </div>
-              <div className="my-3 flex items-center gap-4 text-xs text-[var(--muted)]">
+              <div className="my-3 flex items-center gap-4 text-xs text-()">
                 <span className="flex items-center gap-1">
                   <Users className="h-3.5 w-3.5" /> {r.partySize} guests
                 </span>
@@ -210,7 +210,7 @@ export default function ReservationsPage() {
                   <button
                     type="button"
                     onClick={() => resStatusMut.mutate({ id: r.id, status: 'SEATED' })}
-                    className="flex-1 rounded-xl bg-[var(--primary)] py-1.5 text-xs font-semibold text-[var(--primary-fg)]"
+                    className="flex-1 rounded-xl bg-() py-1.5 text-xs font-semibold text-()"
                   >
                     Seat Guest
                   </button>
@@ -228,7 +228,7 @@ export default function ReservationsPage() {
                   <button
                     type="button"
                     onClick={() => resStatusMut.mutate({ id: r.id, status: 'CANCELLED' })}
-                    className="rounded-xl border border-[var(--border)] px-3 py-1.5 text-xs"
+                    className="rounded-xl border border-() px-3 py-1.5 text-xs"
                   >
                     Cancel
                   </button>
@@ -242,13 +242,13 @@ export default function ReservationsPage() {
           {(waitlist ?? []).map((w) => (
             <div
               key={w.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-() bg-() p-4"
             >
               <div>
                 <div className="font-semibold">
-                  {w.guestName} · <span className="text-xs text-[var(--muted)]">{w.partySize} guests</span>
+                  {w.guestName} · <span className="text-xs text-()">{w.partySize} guests</span>
                 </div>
-                <div className="text-xs text-[var(--muted)]">
+                <div className="text-xs text-()">
                   {w.guestPhone} · Quoted {w.quotedWaitMinutes}m · {w.status}
                 </div>
               </div>
@@ -263,14 +263,14 @@ export default function ReservationsPage() {
                         tId: allTables.find((t) => t.status === 'AVAILABLE')?.id,
                       })
                     }
-                    className="rounded-xl bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-fg)]"
+                    className="rounded-xl bg-() px-3 py-1.5 text-xs font-semibold text-()"
                   >
                     Seat Next Free Table
                   </button>
                   <button
                     type="button"
                     onClick={() => waitStatusMut.mutate({ id: w.id, status: 'CANCELLED' })}
-                    className="rounded-xl border border-[var(--border)] px-3 py-1.5 text-xs"
+                    className="rounded-xl border border-() px-3 py-1.5 text-xs"
                   >
                     Remove
                   </button>
@@ -294,14 +294,14 @@ export default function ReservationsPage() {
             placeholder="Guest Name"
             value={guestName}
             onChange={(e) => setGuestName(e.target.value)}
-            className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+            className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
           />
           <input
             required
             placeholder="Phone Number"
             value={guestPhone}
             onChange={(e) => setGuestPhone(e.target.value)}
-            className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+            className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
           />
           <div className="grid grid-cols-2 gap-3">
             <input
@@ -310,12 +310,12 @@ export default function ReservationsPage() {
               value={partySize}
               onChange={(e) => setPartySize(e.target.value)}
               placeholder="Party Size"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm tabular-nums"
             />
             <select
               value={tableId}
               onChange={(e) => setTableId(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
             >
               <option value="">Any Table</option>
               {allTables.map((t) => (
@@ -330,12 +330,12 @@ export default function ReservationsPage() {
             required
             value={reservedAt}
             onChange={(e) => setReservedAt(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
           />
           <button
             type="submit"
             disabled={createResMut.isPending}
-            className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+            className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()"
           >
             Confirm Reservation
           </button>
@@ -355,14 +355,14 @@ export default function ReservationsPage() {
             placeholder="Guest Name"
             value={guestName}
             onChange={(e) => setGuestName(e.target.value)}
-            className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+            className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
           />
           <input
             required
             placeholder="Phone Number"
             value={guestPhone}
             onChange={(e) => setGuestPhone(e.target.value)}
-            className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+            className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
           />
           <div className="grid grid-cols-2 gap-3">
             <input
@@ -371,7 +371,7 @@ export default function ReservationsPage() {
               value={partySize}
               onChange={(e) => setPartySize(e.target.value)}
               placeholder="Party Size"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
             />
             <input
               type="number"
@@ -379,13 +379,13 @@ export default function ReservationsPage() {
               value={quotedWait}
               onChange={(e) => setQuotedWait(e.target.value)}
               placeholder="Wait (mins)"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
             />
           </div>
           <button
             type="submit"
             disabled={createWaitMut.isPending}
-            className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+            className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()"
           >
             Add to Queue
           </button>

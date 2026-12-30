@@ -175,10 +175,17 @@ export const CreateOrderSchema = z.object({
   items: z.array(OrderItemInputSchema).min(1),
 });
 
+export const AddOrderItemsSchema = z.object({
+  items: z.array(OrderItemInputSchema).min(1),
+});
+
 export const BillPreviewSchema = z.object({
   discountPercent: z.number().min(0).max(100).optional(),
   discountFlat: z.number().min(0).optional(),
   tip: z.number().min(0).optional(),
+  couponCode: z.string().max(40).optional(),
+  customerId: z.string().optional(),
+  loyaltyPointsToRedeem: z.number().int().min(0).optional(),
 });
 
 export const PaymentLineSchema = z.object({

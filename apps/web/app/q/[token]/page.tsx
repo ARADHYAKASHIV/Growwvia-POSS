@@ -2,10 +2,14 @@
 
 import { use, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { BellRing, CheckCircle2, Coffee, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { BellRing, CheckCircle2, Clock, Coffee, Minus, Plus, Receipt, RotateCcw, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { toast } from 'sonner';
 import { apiFetch, formatMoney } from '@/lib/api';
+import { playChime, unlockAudio } from '@/lib/chime';
+import { getSocketUrl } from '@/lib/socket';
+import { GrowwviaReceipt, type ReceiptPayload } from '@/components/growwvia-receipt';
+import { ModalDialog } from '@/components/modal-dialog';
 
 interface QrMenuResponse {
   branch: { name: string; currency: string };
@@ -32,24 +36,100 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
     orderNumber: string;
     tokenNumber?: number | null;
   } | null>(null);
-  const [orderReady, setOrderReady] = useState(false);
+  const [orderStage, setOrderStage] = useState<'PENDING' | 'PREPARING' | 'READY' | 'DONE'>('PENDING');
+  const [soundOn, setSoundOn] = useState(true);
+  const [orderDetail, setOrderDetail] = useState<(ReceiptPayload & { prepMinutes?: number }) | null>(null);
+  const [showBill, setShowBill] = useState(false);
+  const [etaRemaining, setEtaRemaining] = useState<number | null>(null);
+
+  // Hydrate persisted cart & active order from localStorage on mount
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem(`gw_qr_cart_${token}`);
+      if (savedCart) setCart(JSON.parse(savedCart));
+      const savedOrder = localStorage.getItem(`gw_qr_order_${token}`);
+      if (savedOrder) setSubmittedOrder(JSON.parse(savedOrder));
+    } catch {
+      // ignore storage errors
+    }
+  }, [token]);
+
+  useEffect(() => {
+    try {
+      if (Object.keys(cart).length > 0) {
+        localStorage.setItem(`gw_qr_cart_${token}`, JSON.stringify(cart));
+      } else {
+        localStorage.removeItem(`gw_qr_cart_${token}`);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart, token]);
 
   useEffect(() => {
     if (!submittedOrder) return;
-    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    const socket = io(url, { transports: ['websocket', 'polling'] });
+    let active = true;
+
+    const refreshStatus = async () => {
+      try {
+        const s = await apiFetch<
+          ReceiptPayload & {
+            status: string;
+            acceptance: string;
+            prepMinutes?: number;
+            kotStatuses: string[];
+          }
+        >(`/v1/public/qr/${token}/orders/${submittedOrder.id}`);
+        if (!active) return;
+        setOrderDetail(s);
+        if (s.prepMinutes && s.createdAt) {
+          const elapsed = Math.floor((Date.now() - new Date(s.createdAt).getTime()) / 60000);
+          setEtaRemaining(Math.max(1, s.prepMinutes - elapsed));
+        }
+        if (s.status === 'PAID' || s.status === 'CANCELLED' || (s.kotStatuses.every((k) => k === 'SERVED') && s.kotStatuses.length > 0)) {
+          setOrderStage('DONE');
+          localStorage.removeItem(`gw_qr_order_${token}`);
+        } else if (s.kotStatuses.includes('READY')) {
+          setOrderStage('READY');
+        } else if (s.acceptance === 'PENDING') {
+          setOrderStage('PENDING');
+        } else {
+          setOrderStage('PREPARING');
+        }
+      } catch {
+        // ignore if order no longer found
+      }
+    };
+
+    void refreshStatus();
+    const etaTimer = setInterval(() => void refreshStatus(), 30_000);
+
+    const socket = io(getSocketUrl(), { transports: ['websocket', 'polling'] });
+    socket.on('connect', refreshStatus);
+    socket.on('kot.created', refreshStatus);
+    socket.on('kot.updated', refreshStatus);
     socket.on('order.ready', (payload: { orderId: string; tokenNumber?: number | null }) => {
       if (payload.orderId === submittedOrder.id) {
-        setOrderReady(true);
+        setOrderStage('READY');
+        if (soundOn) {
+          playChime([587.33, 880, 1046.5]);
+        }
+        try {
+          navigator.vibrate?.([200, 100, 200]);
+        } catch {
+          // ignore
+        }
         toast.success(
           `Your order (Token #${payload.tokenNumber ?? submittedOrder.tokenNumber ?? ''}) is ready!`,
         );
       }
     });
     return () => {
+      active = false;
+      clearInterval(etaTimer);
       socket.disconnect();
     };
-  }, [submittedOrder]);
+  }, [submittedOrder, token, soundOn]);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['qr-menu', token],
@@ -74,8 +154,14 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
       ),
     onSuccess: (res) => {
       setSubmittedOrder(res);
-      setOrderReady(false);
+      setOrderStage('PENDING');
       setCart({});
+      try {
+        localStorage.setItem(`gw_qr_order_${token}`, JSON.stringify(res));
+        localStorage.removeItem(`gw_qr_cart_${token}`);
+      } catch {
+        // ignore storage errors
+      }
       toast.success(
         res.tokenNumber
           ? `Order sent! Your Token is #${res.tokenNumber}`
@@ -95,7 +181,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
   });
 
   if (isLoading) {
-    return <div className="p-8 text-center text-sm text-[var(--muted)]">Loading café menu...</div>;
+    return <div className="p-8 text-center text-sm text-()">Loading café menu...</div>;
   }
 
   if (isError || !data) {
@@ -111,25 +197,36 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
 
   return (
     <div className="mx-auto max-w-2xl p-4 pb-28">
-      <header className="mb-6 flex items-center justify-between border-b border-[var(--border)] pb-4">
+      <header className="mb-6 flex items-center justify-between border-b border-() pb-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-fg)]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-() text-()">
             <Coffee className="h-5 w-5" />
           </div>
           <div>
             <h1 className="text-lg font-semibold">{data.branch.name}</h1>
-            <p className="text-xs text-[var(--muted)]">
+            <p className="text-xs text-()">
               Table {data.table.name} · {data.table.floorName}
             </p>
           </div>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              unlockAudio();
+              setSoundOn((v) => !v);
+            }}
+            aria-label={soundOn ? 'Mute ready chime' : 'Enable ready chime'}
+            className="rounded-lg border border-(--border) bg-(--card) px-2 py-1 text-[11px] font-medium"
+          >
+            {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+          </button>
           {(['WAITER', 'WATER', 'BILL'] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => reqMut.mutate(t)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--sidebar)]"
+              className="rounded-lg border border-() bg-() px-2.5 py-1 text-[11px] font-medium hover:bg-()"
             >
               {t === 'WAITER' ? 'Call Waiter' : t === 'WATER' ? 'Water' : 'Ask Bill'}
             </button>
@@ -140,12 +237,12 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
       {submittedOrder ? (
         <div
           className={`rounded-2xl border p-6 text-center ${
-            orderReady
+            orderStage === 'READY'
               ? 'border-emerald-500 bg-emerald-600 text-white'
               : 'border-emerald-300 bg-emerald-50 text-emerald-950'
           }`}
         >
-          {orderReady ? (
+          {orderStage === 'READY' ? (
             <BellRing className="mx-auto mb-2 h-9 w-9 animate-bounce" />
           ) : (
             <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
@@ -156,25 +253,71 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
             </div>
           )}
           <h2 className="text-base font-semibold">
-            {orderReady
+            {orderStage === 'READY'
               ? 'Your Order is Ready! Please collect at the counter.'
-              : `Order ${submittedOrder.orderNumber} Received!`}
+              : orderStage === 'PREPARING'
+                ? `Preparing ${submittedOrder.orderNumber}...`
+                : orderStage === 'DONE'
+                  ? `Order ${submittedOrder.orderNumber} Completed`
+                  : `Order ${submittedOrder.orderNumber} Received!`}
           </h2>
-          {!orderReady && (
-            <p className="mt-1 text-xs">
-              Keep this page open — we will notify you here as soon as your order is ready.
+          {orderStage !== 'READY' && orderStage !== 'DONE' && (
+            <p className="mt-1 flex items-center justify-center gap-1.5 text-xs">
+              <Clock className="h-3.5 w-3.5" />
+              {orderStage === 'PENDING'
+                ? 'Waiting for café confirmation — safe to refresh this page.'
+                : `Preparing fresh (~${etaRemaining ?? 5} min remaining).`}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setSubmittedOrder(null);
-              setOrderReady(false);
-            }}
-            className="mt-4 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
-          >
-            Order More Items
-          </button>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {orderDetail && (
+              <button
+                type="button"
+                onClick={() => setShowBill(true)}
+                className="flex items-center gap-1.5 rounded-xl border border-current/25 bg-white/80 px-3.5 py-2 text-xs font-semibold text-stone-900"
+              >
+                <Receipt className="h-3.5 w-3.5" />
+                View Digital Bill
+              </button>
+            )}
+            {orderDetail && (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextCart: Record<string, { name: string; price: number; qty: number }> = {};
+                  for (const it of orderDetail.items) {
+                    const matched = data.categories.flatMap((c) => c.items).find((m) => m.name === it.name);
+                    if (matched) {
+                      nextCart[matched.id] = { name: matched.name, price: matched.price, qty: it.quantity };
+                    }
+                  }
+                  setCart(nextCart);
+                  setSubmittedOrder(null);
+                  setOrderStage('PENDING');
+                  toast.success('Items loaded into your basket');
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-current/25 bg-white/80 px-3.5 py-2 text-xs font-semibold text-stone-900"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reorder
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSubmittedOrder(null);
+                setOrderStage('PENDING');
+                try {
+                  localStorage.removeItem(`gw_qr_order_${token}`);
+                } catch {
+                  // ignore
+                }
+              }}
+              className="rounded-xl bg-(--primary) px-4 py-2 text-xs font-semibold text-white"
+            >
+              Order More Items
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-6">
@@ -187,7 +330,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                   return (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-() bg-() p-3.5"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 font-medium">
@@ -199,7 +342,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                           {item.name}
                         </div>
                         {item.description && (
-                          <p className="mt-0.5 text-xs text-[var(--muted)]">{item.description}</p>
+                          <p className="mt-0.5 text-xs text-()">{item.description}</p>
                         )}
                         <div className="mt-1 text-sm font-semibold tabular-nums">
                           {formatMoney(item.price, data.branch.currency)}
@@ -214,7 +357,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                               [item.id]: { name: item.name, price: item.price, qty: 1 },
                             }))
                           }
-                          className="rounded-xl border border-[var(--primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--primary)]"
+                          className="rounded-xl border border-() px-3.5 py-1.5 text-xs font-semibold text-()"
                         >
                           Add
                         </button>
@@ -231,7 +374,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                                 return next;
                               })
                             }
-                            className="rounded-lg border border-[var(--border)] p-1.5"
+                            className="rounded-lg border border-() p-1.5"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
@@ -247,7 +390,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                                 [item.id]: { ...prev[item.id], qty: qty + 1 },
                               }))
                             }
-                            className="rounded-lg border border-[var(--border)] p-1.5"
+                            className="rounded-lg border border-() p-1.5"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>
@@ -263,20 +406,23 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
       )}
 
       {count > 0 && (
-        <div className="fixed inset-x-0 bottom-0 border-t border-[var(--border)] bg-[var(--card)] p-4 shadow-lg">
+        <div className="fixed inset-x-0 bottom-0 border-t border-() bg-() p-4 shadow-lg">
           <div className="mx-auto flex max-w-2xl items-center gap-3">
             <input
               type="text"
               placeholder="Your name (optional)"
               value={guestName}
               onChange={(e) => setGuestName(e.target.value)}
-              className="w-36 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs sm:w-48"
+              className="w-36 rounded-xl border border-() bg-() px-3 py-2 text-xs sm:w-48"
             />
             <button
               type="button"
               disabled={submitMut.isPending}
-              onClick={() => submitMut.mutate()}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+              onClick={() => {
+                unlockAudio();
+                submitMut.mutate();
+              }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
             >
               <ShoppingBag className="h-4 w-4" />
               {submitMut.isPending
@@ -286,6 +432,10 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
           </div>
         </div>
       )}
+
+      <ModalDialog open={showBill} onClose={() => setShowBill(false)} title="Your Digital Bill">
+        {orderDetail && <GrowwviaReceipt data={orderDetail} />}
+      </ModalDialog>
     </div>
   );
 }

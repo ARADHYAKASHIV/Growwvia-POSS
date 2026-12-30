@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import { Bell, Move, Plus, QrCode, RefreshCw, Trash2, Users } from 'lucide-react';
+import { Bell, Map as MapIcon, Move, Plus, QrCode, RefreshCw, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch, formatMoney } from '@/lib/api';
 import { useRealtimeEvents } from '@/lib/socket';
@@ -53,7 +53,7 @@ const STATUS_BADGE: Record<TableNode['status'], { dot: string; pill: string; bor
   CLEANING: {
     dot: 'bg-stone-400',
     pill: 'bg-stone-500/15 text-stone-700 dark:text-stone-300',
-    border: 'border-[var(--border)]',
+    border: 'border-()',
   },
   OUT_OF_SERVICE: {
     dot: 'bg-rose-500',
@@ -65,20 +65,20 @@ const STATUS_BADGE: Record<TableNode['status'], { dot: string; pill: string; bor
 function TableShapeIcon({ shape }: { shape: string }) {
   if (shape === 'round') {
     return (
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="text-[var(--muted)]">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="text-()">
         <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     );
   }
   if (shape === 'rect') {
     return (
-      <svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true" className="text-[var(--muted)]">
+      <svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true" className="text-()">
         <rect x="1.5" y="3" width="15" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     );
   }
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="text-[var(--muted)]">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="text-()">
       <rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );
@@ -95,6 +95,15 @@ export default function TablesPage() {
   const [newTableCap, setNewTableCap] = useState('4');
   const [newTableShape, setNewTableShape] = useState('square');
   const [layoutMode, setLayoutMode] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
+  const [dragPos, setDragPos] = useState<Record<string, { x: number; y: number }>>({});
+  const [dragging, setDragging] = useState<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
   const [, setTick] = useState(0);
 
   const moveTableMut = useMutation({
@@ -207,18 +216,36 @@ export default function TablesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Tables & QR Ordering</h1>
-          <p className="text-xs text-[var(--muted)]">
+          <p className="text-xs text-()">
             Add floors/tables, track live occupancy, resolve guest requests, and generate QR codes
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setLayoutMode((v) => !v)}
+            onClick={() => setViewMode((v) => (v === 'grid' ? 'map' : 'grid'))}
+            className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+              viewMode === 'map'
+                ? 'border-() bg-() text-()'
+                : 'border-() bg-() hover:bg-()'
+            }`}
+          >
+            <MapIcon className="h-4 w-4" />
+            {viewMode === 'map' ? 'Grid View' : 'Floor Map'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLayoutMode((v) => {
+                const next = !v;
+                if (next) setViewMode('map');
+                return next;
+              });
+            }}
             className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
               layoutMode
-                ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]'
-                : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--sidebar)]'
+                ? 'border-() bg-() text-()'
+                : 'border-() bg-() hover:bg-()'
             }`}
           >
             <Move className="h-4 w-4" />
@@ -227,7 +254,7 @@ export default function TablesPage() {
           <button
             type="button"
             onClick={() => setAddFloorOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--sidebar)]"
+            className="flex items-center gap-1.5 rounded-xl border border-() bg-() px-3.5 py-2 text-xs font-semibold hover:bg-()"
           >
             <Plus className="h-4 w-4" />
             Add Floor
@@ -235,7 +262,7 @@ export default function TablesPage() {
           <button
             type="button"
             onClick={() => setAddTableOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-fg)]"
+            className="flex items-center gap-1.5 rounded-xl bg-() px-3.5 py-2 text-xs font-semibold text-()"
           >
             <Plus className="h-4 w-4" />
             Add Table
@@ -246,39 +273,69 @@ export default function TablesPage() {
       {(floors ?? []).map((floor) => (
         <section key={floor.id} className="space-y-3">
           <h2 className="text-base font-semibold">{floor.name}</h2>
-          {layoutMode ? (
+          {layoutMode || viewMode === 'map' ? (
             <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = e.dataTransfer.getData('text/plain');
-                if (!id) return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const posX = Math.max(0, Math.round(e.clientX - rect.left - 60));
-                const posY = Math.max(0, Math.round(e.clientY - rect.top - 40));
-                moveTableMut.mutate({ id, posX, posY });
+              onPointerMove={(e) => {
+                if (!dragging || !layoutMode) return;
+                const posX = Math.max(0, Math.round(dragging.origX + (e.clientX - dragging.startX)));
+                const posY = Math.max(0, Math.round(dragging.origY + (e.clientY - dragging.startY)));
+                setDragPos((prev) => ({ ...prev, [dragging.id]: { x: posX, y: posY } }));
               }}
-              className="relative h-96 w-full overflow-auto rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--sidebar)]/50 p-4"
+              onPointerUp={() => {
+                if (!dragging || !layoutMode) return;
+                const finalPos = dragPos[dragging.id];
+                setDragging(null);
+                if (finalPos) {
+                  moveTableMut.mutate({ id: dragging.id, posX: finalPos.x, posY: finalPos.y });
+                }
+              }}
+              className="relative h-96 w-full overflow-auto rounded-2xl border-2 border-dashed border-() bg-()/50 p-4"
             >
-              <span className="text-xs text-[var(--muted)]">
-                Drag tables anywhere on this floor canvas
+              <span className="text-xs text-()">
+                {layoutMode
+                  ? 'Drag tables with mouse or touch to arrange your floor plan'
+                  : 'Spatial Floor Map (click Arrange Layout to reposition)'}
               </span>
-              {floor.tables.map((t, idx) => (
-                <div
-                  key={t.id}
-                  draggable
-                  onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}
-                  style={{
-                    left: t.posX || (idx % 5) * 140 + 16,
-                    top: t.posY || Math.floor(idx / 5) * 110 + 36,
-                  }}
-                  className="absolute flex h-20 w-28 cursor-grab flex-col items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] p-2 shadow-sm active:cursor-grabbing"
-                >
-                  <TableShapeIcon shape={t.shape} />
-                  <span className="mt-1 text-sm font-semibold">{t.name}</span>
-                  <span className="text-[10px] text-[var(--muted)]">{t.capacity} seats</span>
-                </div>
-              ))}
+              {floor.tables.map((t, idx) => {
+                const baseX = t.posX || (idx % 5) * 140 + 16;
+                const baseY = t.posY || Math.floor(idx / 5) * 110 + 36;
+                const live = dragPos[t.id];
+                const left = live?.x ?? baseX;
+                const top = live?.y ?? baseY;
+                const activeOrder = t.orders[0];
+                return (
+                  <div
+                    key={t.id}
+                    onPointerDown={(e) => {
+                      if (!layoutMode) return;
+                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                      setDragging({
+                        id: t.id,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        origX: left,
+                        origY: top,
+                      });
+                    }}
+                    style={{ left, top, touchAction: layoutMode ? 'none' : 'auto' }}
+                    className={`absolute flex h-24 w-32 flex-col items-center justify-center rounded-xl border bg-() p-2 shadow-sm select-none ${
+                      STATUS_BADGE[t.status].border
+                    } ${layoutMode ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  >
+                    <TableShapeIcon shape={t.shape} />
+                    <span className="mt-1 text-sm font-semibold">{t.name}</span>
+                    {activeOrder ? (
+                      <span className="text-[10px] font-semibold tabular-nums text-()">
+                        {formatMoney(activeOrder.totalAmount)}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-()">
+                        {t.capacity} seats · {t.status}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -290,7 +347,7 @@ export default function TablesPage() {
               return (
                 <div
                   key={t.id}
-                  className={`flex flex-col justify-between rounded-2xl border bg-[var(--card)] p-4 transition hover:shadow-xs ${STATUS_BADGE[t.status].border}`}
+                  className={`flex flex-col justify-between rounded-2xl border bg-() p-4 transition hover:shadow-xs ${STATUS_BADGE[t.status].border}`}
                 >
                   <div className="flex items-start justify-between">
                     <div>
@@ -298,10 +355,10 @@ export default function TablesPage() {
                         <TableShapeIcon shape={t.shape} />
                         <span>{t.name}</span>
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1 text-xs text-[var(--muted)]">
+                      <div className="mt-0.5 flex items-center gap-1 text-xs text-()">
                         <Users className="h-3 w-3" />
                         <span>{t.capacity} seats</span>
-                        {mins !== null && <span className="tabular-nums font-medium text-[var(--primary)]">· {mins}m</span>}
+                        {mins !== null && <span className="tabular-nums font-medium text-()">· {mins}m</span>}
                       </div>
                     </div>
                     <div className="flex gap-1">
@@ -309,7 +366,7 @@ export default function TablesPage() {
                         type="button"
                         aria-label={`Show QR code for ${t.name}`}
                         onClick={() => setQrTable(t)}
-                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1.5 hover:border-[var(--primary)]"
+                        className="rounded-lg border border-() bg-() p-1.5 hover:border-()"
                       >
                         <QrCode className="h-3.5 w-3.5" />
                       </button>
@@ -317,7 +374,7 @@ export default function TablesPage() {
                         type="button"
                         aria-label={`Delete ${t.name}`}
                         onClick={() => deleteTableMut.mutate(t.id)}
-                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1.5 text-rose-600 hover:border-rose-400"
+                        className="rounded-lg border border-() bg-() p-1.5 text-rose-600 hover:border-rose-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -331,7 +388,7 @@ export default function TablesPage() {
                           key={r.id}
                           type="button"
                           onClick={() => resolveReqMut.mutate(r.id)}
-                          className="flex w-full items-center justify-between rounded-lg bg-[var(--primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--primary-fg)]"
+                          className="flex w-full items-center justify-between rounded-lg bg-() px-2.5 py-1 text-[11px] font-semibold text-()"
                         >
                           <span className="flex items-center gap-1">
                             <Bell className="h-3 w-3" /> {r.type}
@@ -344,7 +401,7 @@ export default function TablesPage() {
 
                   <div className="my-3 text-xs font-medium">
                     {activeOrder ? (
-                      <div className="tabular-nums font-semibold text-[var(--primary)]">
+                      <div className="tabular-nums font-semibold text-()">
                         {activeOrder.orderNumber} · {formatMoney(activeOrder.totalAmount)}
                       </div>
                     ) : (
@@ -364,7 +421,7 @@ export default function TablesPage() {
                         status: e.target.value as TableNode['status'],
                       })
                     }
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-xs text-[var(--fg)]"
+                    className="w-full rounded-lg border border-() bg-() px-2 py-1.5 text-xs text-()"
                   >
                     <option value="AVAILABLE">Available</option>
                     <option value="OCCUPIED">Occupied</option>
@@ -389,7 +446,7 @@ export default function TablesPage() {
           className="space-y-4"
         >
           <div>
-            <label htmlFor="floor-name" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+            <label htmlFor="floor-name" className="mb-1 block text-xs font-medium text-()">
               Floor / Area Name
             </label>
             <input
@@ -398,13 +455,13 @@ export default function TablesPage() {
               placeholder="e.g. Rooftop Lounge"
               value={floorName}
               onChange={(e) => setFloorName(e.target.value)}
-              className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+              className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
             />
           </div>
           <button
             type="submit"
             disabled={createFloorMut.isPending}
-            className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+            className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()"
           >
             Create Floor
           </button>
@@ -420,14 +477,14 @@ export default function TablesPage() {
           className="space-y-4"
         >
           <div>
-            <label htmlFor="tbl-floor" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+            <label htmlFor="tbl-floor" className="mb-1 block text-xs font-medium text-()">
               Floor
             </label>
             <select
               id="tbl-floor"
               value={newTableFloorId || floors?.[0]?.id || ''}
               onChange={(e) => setNewTableFloorId(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
             >
               {(floors ?? []).map((f) => (
                 <option key={f.id} value={f.id}>
@@ -437,7 +494,7 @@ export default function TablesPage() {
             </select>
           </div>
           <div>
-            <label htmlFor="tbl-name" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+            <label htmlFor="tbl-name" className="mb-1 block text-xs font-medium text-()">
               Table Name / Number
             </label>
             <input
@@ -446,12 +503,12 @@ export default function TablesPage() {
               placeholder="e.g. T6"
               value={newTableName}
               onChange={(e) => setNewTableName(e.target.value)}
-              className="gw-input w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+              className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="tbl-cap" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+              <label htmlFor="tbl-cap" className="mb-1 block text-xs font-medium text-()">
                 Seats
               </label>
               <input
@@ -461,18 +518,18 @@ export default function TablesPage() {
                 max={24}
                 value={newTableCap}
                 onChange={(e) => setNewTableCap(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="tbl-shape" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+              <label htmlFor="tbl-shape" className="mb-1 block text-xs font-medium text-()">
                 Shape
               </label>
               <select
                 id="tbl-shape"
                 value={newTableShape}
                 onChange={(e) => setNewTableShape(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
               >
                 <option value="square">Square</option>
                 <option value="round">Round</option>
@@ -483,7 +540,7 @@ export default function TablesPage() {
           <button
             type="submit"
             disabled={createTableMut.isPending}
-            className="w-full rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--primary-fg)]"
+            className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()"
           >
             Create Table
           </button>
@@ -497,12 +554,12 @@ export default function TablesPage() {
       >
         {qrTable && (
           <div className="flex flex-col items-center space-y-4 text-center">
-            <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
+            <div className="rounded-2xl border border-() bg-white p-4">
               <QRCodeSVG value={`${origin}/q/${qrTable.qrToken}`} size={196} />
             </div>
-            <div className="text-xs text-[var(--muted)]">
+            <div className="text-xs text-()">
               Guests scan to order or call waiter:
-              <div className="mt-1 font-mono text-[11px] text-[var(--fg)]">
+              <div className="mt-1 font-mono text-[11px] text-()">
                 {`${origin}/q/${qrTable.qrToken}`}
               </div>
             </div>
@@ -511,14 +568,14 @@ export default function TablesPage() {
                 href={`/q/${qrTable.qrToken}`}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-fg)]"
+                className="rounded-xl bg-() px-4 py-2 text-xs font-semibold text-()"
               >
                 Open Guest Menu
               </a>
               <button
                 type="button"
                 onClick={() => rotateMut.mutate(qrTable.id)}
-                className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-medium"
+                className="flex items-center gap-1.5 rounded-xl border border-() px-3 py-2 text-xs font-medium"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Rotate Token

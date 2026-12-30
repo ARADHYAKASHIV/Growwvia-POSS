@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Minus, Monitor, Plus, Printer, Search, ShoppingBag, Trash2, Vault } from 'lucide-react';
+import { BellRing, Check, Minus, Monitor, Plus, Printer, Search, ShoppingBag, Trash2, Vault } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { toast } from 'sonner';
 import { computeBill, round2 } from '@growwvia/types';
 import { apiFetch, formatMoney } from '@/lib/api';
+import { getSocketUrl } from '@/lib/socket';
 import { ModalDialog } from '@/components/modal-dialog';
 import { GrowwviaReceipt, type ReceiptPayload } from '@/components/growwvia-receipt';
 
@@ -83,6 +84,7 @@ export default function PosPage() {
   const [search, setSearch] = useState('');
   const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
   const [tableId, setTableId] = useState<string>('');
+  const [forceNewBill, setForceNewBill] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [modItem, setModItem] = useState<MenuItem | null>(null);
   const [chosenMods, setChosenMods] = useState<Record<string, string[]>>({});
@@ -92,12 +94,16 @@ export default function PosPage() {
   const [settleOrder, setSettleOrder] = useState<OpenOrder | null>(null);
   const [discountPct, setDiscountPct] = useState(0);
   const [tip, setTip] = useState(0);
-  const [payMethod, setPayMethod] = useState<'CASH' | 'CARD' | 'UPI'>('UPI');
+  const [payMethod, setPayMethod] = useState<'CASH' | 'CARD' | 'UPI' | 'GIFT_CARD'>('UPI');
   const [tendered, setTendered] = useState('');
+  const [giftCardCode, setGiftCardCode] = useState('');
   const [receiptOrderId, setReceiptOrderId] = useState<string | null>(null);
   const [transferTableId, setTransferTableId] = useState('');
   const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [discountFlat, setDiscountFlat] = useState(0);
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [redeemPoints, setRedeemPoints] = useState(0);
   const [splitPay, setSplitPay] = useState(false);
   const [splitCashAmt, setSplitCashAmt] = useState('');
   const [drawerOpenModal, setDrawerOpenModal] = useState(false);
@@ -152,12 +158,26 @@ export default function PosPage() {
     queryFn: () => apiFetch<OpenOrder[]>('/v1/orders?status=PAID'),
   });
 
+  const { data: customers } = useQuery({
+    queryKey: ['customers'],
+    queryFn: () =>
+      apiFetch<Array<{ id: string; name: string; phone: string; loyaltyPoints: number }>>(
+        '/v1/customers',
+      ),
+  });
+
+  const selectedCustomer = useMemo(
+    () => customers?.find((c) => c.id === selectedCustomerId) ?? null,
+    [customers, selectedCustomerId],
+  );
+
   const applyCouponMut = useMutation({
     mutationFn: () =>
       apiFetch<{ code: string; type: 'PERCENT' | 'FIXED'; value: number }>(
         `/v1/coupons/validate?code=${encodeURIComponent(couponInput)}&subtotal=${settleBillPreview?.subtotal ?? 0}`,
       ),
     onSuccess: (c) => {
+      setAppliedCoupon(c.code);
       if (c.type === 'PERCENT') {
         setDiscountPct(c.value);
         setDiscountFlat(0);
@@ -230,6 +250,38 @@ export default function PosPage() {
 
   const allTables = useMemo(() => floors?.flatMap((f) => f.tables) ?? [], [floors]);
 
+  const activeTableOrder = useMemo(() => {
+    if (orderType !== 'DINE_IN' || !tableId) return null;
+    return openOrders?.find((o) => o.table?.id === tableId) ?? null;
+  }, [orderType, tableId, openOrders]);
+
+  const draftKey = useMemo(
+    () => `gw_pos_draft_${orderType === 'DINE_IN' ? tableId || 'none' : 'takeaway'}`,
+    [orderType, tableId],
+  );
+
+  useEffect(() => {
+    setForceNewBill(false);
+    try {
+      const raw = localStorage.getItem(draftKey);
+      setCart(raw ? JSON.parse(raw) : []);
+    } catch {
+      setCart([]);
+    }
+  }, [draftKey]);
+
+  useEffect(() => {
+    try {
+      if (cart.length > 0) {
+        localStorage.setItem(draftKey, JSON.stringify(cart));
+      } else {
+        localStorage.removeItem(draftKey);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart, draftKey]);
+
   const visibleItems = useMemo(() => {
     const cats = menuData?.categories ?? [];
     const items =
@@ -294,8 +346,7 @@ export default function PosPage() {
 
   // Notify counter staff when KDS marks an order READY
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    const socket = io(url, { withCredentials: true, transports: ['websocket', 'polling'] });
+    const socket = io(getSocketUrl(), { withCredentials: true, transports: ['websocket', 'polling'] });
     socket.on(
       'order.ready',
       (p: { orderNumber: string; tokenNumber?: number | null; tableName?: string | null }) => {
@@ -334,27 +385,45 @@ export default function PosPage() {
   }
 
   const createOrderMut = useMutation({
-    mutationFn: () =>
-      apiFetch<OpenOrder>('/v1/orders', {
+    mutationFn: () => {
+      const payloadItems = cart.map((c) => ({
+        menuItemId: c.menuItem.id,
+        quantity: c.quantity,
+        kitchenNote: c.kitchenNote || undefined,
+        modifierIds: c.modifiers.map((m) => m.id),
+      }));
+
+      if (activeTableOrder && !forceNewBill) {
+        return apiFetch<OpenOrder>(`/v1/orders/${activeTableOrder.id}/items`, {
+          method: 'POST',
+          body: JSON.stringify({ items: payloadItems }),
+        });
+      }
+
+      return apiFetch<OpenOrder>('/v1/orders', {
         method: 'POST',
         body: JSON.stringify({
           type: orderType,
           tableId: orderType === 'DINE_IN' ? tableId : undefined,
-          items: cart.map((c) => ({
-            menuItemId: c.menuItem.id,
-            quantity: c.quantity,
-            kitchenNote: c.kitchenNote || undefined,
-            modifierIds: c.modifiers.map((m) => m.id),
-          })),
+          items: payloadItems,
         }),
-      }),
+      });
+    },
     onSuccess: (order) => {
+      const wasAppend = Boolean(activeTableOrder && !forceNewBill);
       toast.success(
-        order.tokenNumber
-          ? `Order ${order.orderNumber} · Token #${order.tokenNumber} sent to kitchen`
-          : `Order ${order.orderNumber} sent to kitchen`,
+        wasAppend
+          ? `Added items to ${order.orderNumber} · KOT fired`
+          : order.tokenNumber
+            ? `Order ${order.orderNumber} · Token #${order.tokenNumber} sent to kitchen`
+            : `Order ${order.orderNumber} sent to kitchen`,
       );
       setCart([]);
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        // ignore
+      }
       qc.invalidateQueries({ queryKey: ['orders'] });
       qc.invalidateQueries({ queryKey: ['tables'] });
       if (orderType === 'TAKEAWAY') {
@@ -368,6 +437,7 @@ export default function PosPage() {
 
   const settleBillPreview = useMemo(() => {
     if (!settleOrder) return null;
+    const loyaltyDisc = round2((redeemPoints || 0) * 0.5);
     return computeBill({
       lines: settleOrder.items.map((i) => ({
         unitPrice: i.unitPrice,
@@ -375,10 +445,10 @@ export default function PosPage() {
         taxRatePercent: i.taxRatePercent,
       })),
       discountPercent: discountPct,
-      discountFlat,
+      discountFlat: round2(discountFlat + loyaltyDisc),
       tip,
     });
-  }, [settleOrder, discountPct, discountFlat, tip]);
+  }, [settleOrder, discountPct, discountFlat, redeemPoints, tip]);
 
   const checkoutMut = useMutation({
     mutationFn: async () => {
@@ -398,32 +468,45 @@ export default function PosPage() {
               ...(payMethod === 'CASH'
                 ? { tendered: tendered ? Number(tendered) : due }
                 : {}),
+              ...(payMethod === 'GIFT_CARD' ? { reference: giftCardCode } : {}),
             },
           ];
 
-      return apiFetch<{ order: OpenOrder; changeDue: number }>(`/v1/orders/${settleOrder.id}/checkout`, {
-        method: 'POST',
-        body: JSON.stringify({
-          discountPercent: discountPct,
-          discountFlat,
-          tip,
-          payments,
-        }),
-      });
+      return apiFetch<{ order: OpenOrder; changeDue: number; earnedPoints?: number }>(
+        `/v1/orders/${settleOrder.id}/checkout`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            ...(appliedCoupon ? { couponCode: appliedCoupon } : { discountPercent: discountPct, discountFlat }),
+            ...(selectedCustomerId ? { customerId: selectedCustomerId, loyaltyPointsToRedeem: redeemPoints } : {}),
+            tip,
+            payments,
+          }),
+        },
+      );
     },
     onSuccess: (res) => {
       if (!res) return;
+      const ptsMsg = res.earnedPoints ? ` (+${res.earnedPoints} pts)` : '';
       toast.success(
         res.changeDue > 0
-          ? `Paid! Change due: ${formatMoney(res.changeDue)}`
-          : `Order ${res.order.orderNumber} settled`,
+          ? `Paid! Change due: ${formatMoney(res.changeDue)}${ptsMsg}`
+          : `Order ${res.order.orderNumber} settled${ptsMsg}`,
       );
       setReceiptOrderId(res.order.id);
       setSettleOrder(null);
       setTendered('');
+      setGiftCardCode('');
+      setAppliedCoupon(null);
+      setCouponInput('');
+      setDiscountFlat(0);
+      setSelectedCustomerId('');
+      setRedeemPoints(0);
       qc.invalidateQueries({ queryKey: ['orders'] });
       qc.invalidateQueries({ queryKey: ['tables'] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['customers'] });
+      qc.invalidateQueries({ queryKey: ['gift-cards'] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Checkout failed'),
   });
@@ -568,6 +651,18 @@ export default function PosPage() {
                   </button>
                   <button
                     type="button"
+                    aria-label={`Buzz guest for ${o.orderNumber}`}
+                    onClick={() =>
+                      apiFetch(`/v1/orders/${o.id}/buzz`, { method: 'POST' })
+                        .then(() => toast.success(`Buzzed ${o.tokenNumber ? `Token #${o.tokenNumber}` : o.orderNumber}`))
+                        .catch(() => {})
+                    }
+                    className="rounded-md bg-(--sidebar) p-1 text-(--muted) hover:text-(--primary)"
+                  >
+                    <BellRing className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     aria-label={`Print bill for ${o.orderNumber}`}
                     onClick={() => setReceiptOrderId(o.id)}
                     className="ml-1 rounded-md bg-(--sidebar) p-1 text-(--muted) hover:text-(--primary)"
@@ -651,19 +746,37 @@ export default function PosPage() {
         </div>
 
         {orderType === 'DINE_IN' && (
-          <select
-            aria-label="Select table"
-            value={tableId}
-            onChange={(e) => setTableId(e.target.value)}
-            className="mb-3 w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm"
-          >
-            <option value="">Choose a table...</option>
-            {allTables.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.status})
-              </option>
-            ))}
-          </select>
+          <div className="mb-3 space-y-2">
+            <select
+              aria-label="Select table"
+              value={tableId}
+              onChange={(e) => setTableId(e.target.value)}
+              className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm"
+            >
+              <option value="">Choose a table...</option>
+              {allTables.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.status})
+                </option>
+              ))}
+            </select>
+            {activeTableOrder && (
+              <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+                <span>
+                  {forceNewBill
+                    ? 'Creating new separate bill'
+                    : `Adding to ${activeTableOrder.orderNumber}${activeTableOrder.tokenNumber ? ` (#${activeTableOrder.tokenNumber})` : ''}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setForceNewBill((v) => !v)}
+                  className="font-semibold text-(--primary) underline"
+                >
+                  {forceNewBill ? 'Add to Open Bill' : 'New Separate Bill'}
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="max-h-72 space-y-2.5 overflow-y-auto py-1">
@@ -773,9 +886,11 @@ export default function PosPage() {
         >
           {createOrderMut.isPending
             ? 'Sending...'
-            : orderType === 'DINE_IN'
-              ? 'Send KOT to Kitchen'
-              : 'Place & Checkout'}
+            : activeTableOrder && !forceNewBill
+              ? 'Add to Bill & Fire KOT'
+              : orderType === 'DINE_IN'
+                ? 'Send KOT to Kitchen'
+                : 'Place & Checkout'}
         </button>
       </aside>
 
@@ -869,6 +984,44 @@ export default function PosPage() {
       >
         {settleOrder && settleBillPreview && (
           <div className="space-y-4">
+            <div className="space-y-2">
+              <select
+                aria-label="Attach customer"
+                value={selectedCustomerId}
+                onChange={(e) => {
+                  setSelectedCustomerId(e.target.value);
+                  setRedeemPoints(0);
+                }}
+                className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-xs"
+              >
+                <option value="">Walk-in Guest (no loyalty)</option>
+                {(customers ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.phone}) · {c.loyaltyPoints} pts
+                  </option>
+                ))}
+              </select>
+              {selectedCustomer && selectedCustomer.loyaltyPoints > 0 && (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-(--muted)">
+                    Redeem pts (₹0.50/pt, max {selectedCustomer.loyaltyPoints}):
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={selectedCustomer.loyaltyPoints}
+                    value={redeemPoints}
+                    onChange={(e) =>
+                      setRedeemPoints(
+                        Math.min(selectedCustomer.loyaltyPoints, Math.max(0, Number(e.target.value) || 0)),
+                      )
+                    }
+                    className="w-24 rounded-lg border border-(--border) bg-(--bg) px-2 py-1 text-right tabular-nums"
+                  />
+                </div>
+              )}
+            </div>
+
             <div className="flex gap-2">
               <input
                 type="text"
@@ -970,22 +1123,38 @@ export default function PosPage() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['UPI', 'CARD', 'CASH'] as const).map((m) => (
+                <div className="grid grid-cols-4 gap-2">
+                  {(['UPI', 'CARD', 'CASH', 'GIFT_CARD'] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setPayMethod(m)}
-                      className={`rounded-xl border py-2 text-xs font-semibold ${
+                      className={`rounded-xl border py-2 text-[11px] font-semibold ${
                         payMethod === m
                           ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
                           : 'border-(--border) bg-(--bg)'
                       }`}
                     >
-                      {m}
+                      {m === 'GIFT_CARD' ? 'GIFT CARD' : m}
                     </button>
                   ))}
                 </div>
+
+                {payMethod === 'GIFT_CARD' && (
+                  <div>
+                    <label htmlFor="gc-code" className="mb-1 block text-xs font-medium text-(--muted)">
+                      Gift Card Code
+                    </label>
+                    <input
+                      id="gc-code"
+                      type="text"
+                      placeholder="e.g. GW-GIFT500"
+                      value={giftCardCode}
+                      onChange={(e) => setGiftCardCode(e.target.value.toUpperCase())}
+                      className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 font-mono text-sm uppercase"
+                    />
+                  </div>
+                )}
 
                 {payMethod === 'CASH' && (
                   <div>

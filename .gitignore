@@ -4,6 +4,7 @@ node_modules/
 # Build outputs
 dist/
 .next/
+.next-dev/
 out/
 build/
 *.tsbuildinfo
@@ -41,6 +42,8 @@ graphify-out/
 .codex/
 AGENTS.md
 CLAUDE.md
+handoff.md
+state.md
 tasks/
 
 # OS & Editors

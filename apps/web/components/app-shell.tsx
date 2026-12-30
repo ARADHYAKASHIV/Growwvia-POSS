@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-[var(--muted)]">
+      <div className="flex min-h-screen items-center justify-center text-sm text-()">
         Loading Growwvia Café POS...
       </div>
     );
@@ -99,8 +99,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setDrawerOpen(false)}
             className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
               active
-                ? 'bg-[var(--primary)] text-[var(--primary-fg)]'
-                : 'text-[var(--fg)] hover:bg-[var(--card)]'
+                ? 'bg-() text-()'
+                : 'text-() hover:bg-()'
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" />
@@ -112,26 +112,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+    <div className="flex min-h-screen bg-() text-()">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden w-60 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] lg:flex">
-        <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-fg)]">
+      <aside className="no-print hidden w-60 shrink-0 flex-col border-r border-() bg-() lg:flex">
+        <div className="flex items-center gap-2.5 border-b border-() px-5 py-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-() text-()">
             <Coffee className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">Growwvia</div>
-            <div className="truncate text-xs text-[var(--muted)]">Café & Bistro POS</div>
+            <div className="truncate text-xs text-()">Café & Bistro POS</div>
           </div>
         </div>
         <NavList />
-        <div className="border-t border-[var(--border)] p-4">
-          <div className="mb-2 text-xs font-medium text-[var(--fg)]">{data.user.name}</div>
-          <div className="mb-3 text-xs text-[var(--muted)]">{data.user.role}</div>
+        <div className="border-t border-() p-4">
+          <div className="mb-2 text-xs font-medium text-()">{data.user.name}</div>
+          <div className="mb-3 text-xs text-()">{data.user.role}</div>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--bg)]"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-() bg-() px-3 py-2 text-xs font-medium hover:bg-()"
           >
             <LogOut className="h-3.5 w-3.5" />
             Switch / Logout
@@ -143,27 +143,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {drawerOpen && (
         <div className="no-print fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
-          <aside className="relative z-10 flex w-64 flex-col bg-[var(--sidebar)] shadow-xl">
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-4">
+          <aside className="relative z-10 flex w-64 flex-col bg-() shadow-xl">
+            <div className="flex items-center justify-between border-b border-() px-4 py-4">
               <div className="flex items-center gap-2">
-                <Coffee className="h-5 w-5 text-[var(--primary)]" />
+                <Coffee className="h-5 w-5 text-()" />
                 <span className="font-semibold">Growwvia POS</span>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 hover:bg-[var(--card)]"
+                className="rounded-lg p-1.5 hover:bg-()"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <NavList />
-            <div className="border-t border-[var(--border)] p-4">
+            <div className="border-t border-() p-4">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium"
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-() bg-() px-3 py-2 text-xs font-medium"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Switch / Logout
@@ -175,40 +175,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)] px-4 py-3 lg:hidden">
+        <header className="no-print flex items-center justify-between border-b border-() bg-() px-4 py-3 lg:hidden">
           <button
             type="button"
             aria-label="Open navigation menu"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
-            className="rounded-lg border border-[var(--border)] p-2"
+            className="rounded-lg border border-() p-2"
           >
             <Menu className="h-5 w-5" />
           </button>
           <span className="text-sm font-semibold">Growwvia Café POS</span>
-          <span className="text-xs text-[var(--muted)]">{data.user.name}</span>
+          <span className="text-xs text-()">{data.user.name}</span>
         </header>
         {/* Desktop Top Bar */}
-        <div className="no-print hidden items-center justify-between border-b border-[var(--border)] bg-[var(--card)]/80 px-6 py-3 backdrop-blur-xs lg:flex">
+        <div className="no-print hidden items-center justify-between border-b border-() bg-()/80 px-6 py-3 backdrop-blur-xs lg:flex">
           <div className="flex items-center gap-2.5 text-xs">
             <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-            <span className="font-medium text-[var(--fg)]">{data.user.branchName}</span>
-            <span className="text-[var(--muted)]">· {data.user.currency}</span>
+            <span className="font-medium text-()">{data.user.branchName}</span>
+            <span className="text-()">· {data.user.currency}</span>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <Link
               href="/pos"
-              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 font-medium hover:border-[var(--primary)]"
+              className="rounded-lg border border-() bg-() px-3 py-1.5 font-medium hover:border-()"
             >
               POS Terminal
             </Link>
             <Link
               href="/kds"
-              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 font-medium hover:border-[var(--primary)]"
+              className="rounded-lg border border-() bg-() px-3 py-1.5 font-medium hover:border-()"
             >
               Kitchen Display
             </Link>
-            <span className="ml-2 rounded-full bg-[var(--sidebar)] px-3 py-1 font-medium text-[var(--muted)]">
+            <span className="ml-2 rounded-full bg-() px-3 py-1 font-medium text-()">
               {data.user.name} ({data.user.role})
             </span>
           </div>

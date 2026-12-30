@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { PERMISSIONS } from '@growwvia/types';
 import { RequirePermission } from '../auth/permissions.decorator';
@@ -60,5 +60,14 @@ export class MenuController {
     }>,
   ) {
     return this.menuService.updateItem(id, body);
+  }
+
+  @Put('items/:id/recipe')
+  @RequirePermission(PERMISSIONS.MENU_MANAGE)
+  setRecipe(
+    @Param('id') id: string,
+    @Body() body: { items: Array<{ ingredientId: string; quantity: number }> },
+  ) {
+    return this.menuService.setItemRecipe(id, body.items ?? []);
   }
 }
