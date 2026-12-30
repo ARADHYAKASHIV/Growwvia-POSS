@@ -136,7 +136,7 @@ export default function InventoryPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Inventory, Suppliers & POs</h1>
-          <p className="text-xs text-()">
+          <p className="text-xs text-(--muted)">
             Recipe ingredients auto-deduct on checkout; receive Purchase Orders or log waste here
           </p>
         </div>
@@ -146,8 +146,8 @@ export default function InventoryPage() {
             onClick={() => setTab('stock')}
             className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${
               tab === 'stock'
-                ? 'border-() bg-() text-()'
-                : 'border-() bg-()'
+                ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
+                : 'border-(--border) bg-(--card)'
             }`}
           >
             Stock & Ledger
@@ -157,8 +157,8 @@ export default function InventoryPage() {
             onClick={() => setTab('po')}
             className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${
               tab === 'po'
-                ? 'border-() bg-() text-()'
-                : 'border-() bg-()'
+                ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
+                : 'border-(--border) bg-(--card)'
             }`}
           >
             Suppliers & POs
@@ -172,24 +172,24 @@ export default function InventoryPage() {
             <button
               type="button"
               onClick={() => setSupModal(true)}
-              className="rounded-xl border border-() bg-() px-3.5 py-2 text-xs font-semibold"
+              className="rounded-xl border border-(--border) bg-(--card) px-3.5 py-2 text-xs font-semibold"
             >
               + Add Supplier
             </button>
             <button
               type="button"
               onClick={() => setPoModal(true)}
-              className="rounded-xl bg-() px-3.5 py-2 text-xs font-semibold text-()"
+              className="rounded-xl bg-(--primary) px-3.5 py-2 text-xs font-semibold text-(--primary-fg)"
             >
               + Create Purchase Order
             </button>
           </div>
           <div className="space-y-2">
             {(pos ?? []).map((po) => (
-              <div key={po.id} className="flex items-center justify-between rounded-2xl border border-() bg-() p-4 text-sm">
+              <div key={po.id} className="flex items-center justify-between rounded-2xl border border-(--border) bg-(--card) p-4 text-sm">
                 <div>
                   <div className="font-semibold">{po.poNumber} · {po.supplier.name}</div>
-                  <div className="text-xs text-()">Status: {po.status} · Total: {po.totalCost}</div>
+                  <div className="text-xs text-(--muted)">Status: {po.status} · Total: {po.totalCost}</div>
                 </div>
                 {po.status !== 'RECEIVED' && (
                   <button
@@ -213,14 +213,14 @@ export default function InventoryPage() {
         tabIndex={0}
         role="region"
         aria-labelledby="inv-table-caption"
-        className="gw-table-wrap rounded-2xl border border-() bg-()"
+        className="gw-table-wrap rounded-2xl border border-(--border) bg-(--card)"
       >
         <table className="gw-table gw-table-responsive w-full text-left text-sm">
           <caption id="inv-table-caption" className="sr-only">
             Ingredient Stock Levels
           </caption>
           <thead>
-            <tr className="border-b border-() text-xs uppercase tracking-wide text-()">
+            <tr className="border-b border-(--border) text-xs uppercase tracking-wide text-(--muted)">
               <th className="px-4 py-3">Ingredient</th>
               <th className="px-4 py-3">Current Stock</th>
               <th className="px-4 py-3">Min Threshold</th>
@@ -228,18 +228,18 @@ export default function InventoryPage() {
               <th className="px-4 py-3">Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-()">
+          <tbody className="divide-y divide-(--border)">
             {(ingredients ?? []).map((ing) => {
               const low = ing.currentStock <= ing.minStock;
               return (
-                <tr key={ing.id} className="hover:bg-()">
+                <tr key={ing.id} className="hover:bg-(--sidebar)">
                   <th scope="row" className="px-4 py-3 font-medium">
                     {ing.name}
                   </th>
                   <td data-label="Current Stock" className="px-4 py-3 font-semibold tabular-nums">
                     {ing.currentStock} {ing.unit}
                   </td>
-                  <td data-label="Min Threshold" className="px-4 py-3 tabular-nums text-()">
+                  <td data-label="Min Threshold" className="px-4 py-3 tabular-nums text-(--muted)">
                     {ing.minStock} {ing.unit}
                   </td>
                   <td data-label="Status" className="px-4 py-3">
@@ -257,7 +257,7 @@ export default function InventoryPage() {
                     <button
                       type="button"
                       onClick={() => setSelected(ing)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-() px-2.5 py-1 text-xs font-medium hover:bg-()"
+                      className="inline-flex items-center gap-1 rounded-lg border border-(--border) px-2.5 py-1 text-xs font-medium hover:bg-(--sidebar)"
                     >
                       <ArrowUpDown className="h-3 w-3" />
                       Adjust
@@ -270,17 +270,17 @@ export default function InventoryPage() {
         </table>
       </div>
 
-      <section className="rounded-2xl border border-() bg-() p-4">
+      <section className="rounded-2xl border border-(--border) bg-(--card) p-4">
         <h2 className="mb-3 text-sm font-semibold">Recent Stock Movements</h2>
         <div className="space-y-2 text-xs">
           {(movements ?? []).slice(0, 8).map((m) => (
             <div
               key={m.id}
-              className="flex items-center justify-between border-b border-() pb-2 last:border-0 last:pb-0"
+              className="flex items-center justify-between border-b border-(--border) pb-2 last:border-0 last:pb-0"
             >
               <div>
                 <span className="font-medium">{m.ingredient.name}</span>{' '}
-                <span className="text-()">· {m.reason ?? m.type}</span>
+                <span className="text-(--muted)">· {m.reason ?? m.type}</span>
               </div>
               <span
                 className={`font-semibold tabular-nums ${
@@ -298,25 +298,25 @@ export default function InventoryPage() {
 
       <ModalDialog open={supModal} onClose={() => setSupModal(false)} title="Add Supplier">
         <form onSubmit={(e) => { e.preventDefault(); addSupMut.mutate(); }} className="space-y-3">
-          <input required placeholder="Supplier Name" value={supName} onChange={(e) => setSupName(e.target.value)} className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm" />
-          <input placeholder="Phone" value={supPhone} onChange={(e) => setSupPhone(e.target.value)} className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm" />
-          <button type="submit" className="w-full rounded-xl bg-() py-2 text-sm font-semibold text-()">Save Supplier</button>
+          <input required placeholder="Supplier Name" value={supName} onChange={(e) => setSupName(e.target.value)} className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm" />
+          <input placeholder="Phone" value={supPhone} onChange={(e) => setSupPhone(e.target.value)} className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm" />
+          <button type="submit" className="w-full rounded-xl bg-(--primary) py-2 text-sm font-semibold text-(--primary-fg)">Save Supplier</button>
         </form>
       </ModalDialog>
 
       <ModalDialog open={poModal} onClose={() => setPoModal(false)} title="Create Purchase Order">
         <form onSubmit={(e) => { e.preventDefault(); addPoMut.mutate(); }} className="space-y-3">
-          <select value={poSupId || suppliers?.[0]?.id || ''} onChange={(e) => setPoSupId(e.target.value)} className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm">
+          <select value={poSupId || suppliers?.[0]?.id || ''} onChange={(e) => setPoSupId(e.target.value)} className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm">
             {(suppliers ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <select value={poIngId || ingredients?.[0]?.id || ''} onChange={(e) => setPoIngId(e.target.value)} className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm">
+          <select value={poIngId || ingredients?.[0]?.id || ''} onChange={(e) => setPoIngId(e.target.value)} className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm">
             {(ingredients ?? []).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}
           </select>
           <div className="grid grid-cols-2 gap-3">
-            <input type="number" min={1} value={poQty} onChange={(e) => setPoQty(e.target.value)} placeholder="Qty" className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm" />
-            <input type="number" min={0.1} step="any" value={poCost} onChange={(e) => setPoCost(e.target.value)} placeholder="Unit Cost" className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm" />
+            <input type="number" min={1} value={poQty} onChange={(e) => setPoQty(e.target.value)} placeholder="Qty" className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm" />
+            <input type="number" min={0.1} step="any" value={poCost} onChange={(e) => setPoCost(e.target.value)} placeholder="Unit Cost" className="w-full rounded-xl border border-(--border) bg-(--bg) px-3 py-2 text-sm" />
           </div>
-          <button type="submit" className="w-full rounded-xl bg-() py-2 text-sm font-semibold text-()">Create PO</button>
+          <button type="submit" className="w-full rounded-xl bg-(--primary) py-2 text-sm font-semibold text-(--primary-fg)">Create PO</button>
         </form>
       </ModalDialog>
 
@@ -340,8 +340,8 @@ export default function InventoryPage() {
                 onClick={() => setAdjType(t)}
                 className={`rounded-xl border py-2 text-xs font-semibold ${
                   adjType === t
-                    ? 'border-() bg-() text-()'
-                    : 'border-() bg-()'
+                    ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
+                    : 'border-(--border) bg-(--card)'
                 }`}
               >
                 {t}
@@ -349,7 +349,7 @@ export default function InventoryPage() {
             ))}
           </div>
           <div>
-            <label htmlFor="adj-qty" className="mb-1 block text-xs font-medium text-()">
+            <label htmlFor="adj-qty" className="mb-1 block text-xs font-medium text-(--muted)">
               Quantity ({selected?.unit})
             </label>
             <input
@@ -360,11 +360,11 @@ export default function InventoryPage() {
               step="any"
               value={qty}
               onChange={(e) => setQty(e.target.value)}
-              className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm tabular-nums"
+              className="gw-input w-full rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-sm tabular-nums"
             />
           </div>
           <div>
-            <label htmlFor="adj-reason" className="mb-1 block text-xs font-medium text-()">
+            <label htmlFor="adj-reason" className="mb-1 block text-xs font-medium text-(--muted)">
               Reason / Supplier Note
             </label>
             <input
@@ -372,13 +372,13 @@ export default function InventoryPage() {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Morning delivery"
-              className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-sm"
             />
           </div>
           <button
             type="submit"
             disabled={adjustMut.isPending}
-            className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()"
+            className="w-full rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
           >
             {adjustMut.isPending ? 'Updating...' : 'Apply Adjustment'}
           </button>

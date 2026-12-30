@@ -118,12 +118,12 @@ export default function MenuPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Menu Management</h1>
-          <p className="text-xs text-()">Toggle item availability or add new café offerings</p>
+          <p className="text-xs text-(--muted)">Toggle item availability or add new café offerings</p>
         </div>
         <button
           type="button"
           onClick={() => setOpenAdd(true)}
-          className="flex items-center gap-2 rounded-xl bg-() px-4 py-2 text-sm font-semibold text-()"
+          className="flex items-center gap-2 rounded-xl bg-(--primary) px-4 py-2 text-sm font-semibold text-(--primary-fg)"
         >
           <Plus className="h-4 w-4" />
           Add Menu Item
@@ -134,14 +134,14 @@ export default function MenuPage() {
         tabIndex={0}
         role="region"
         aria-labelledby="menu-table-caption"
-        className="gw-table-wrap rounded-2xl border border-() bg-()"
+        className="gw-table-wrap rounded-2xl border border-(--border) bg-(--card)"
       >
         <table className="gw-table gw-table-responsive w-full text-left text-sm">
           <caption id="menu-table-caption" className="sr-only">
             Growwvia Café Menu Items
           </caption>
           <thead>
-            <tr className="border-b border-() text-xs uppercase tracking-wide text-()">
+            <tr className="border-b border-(--border) text-xs uppercase tracking-wide text-(--muted)">
               <th className="px-4 py-3">Item</th>
               <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3">Station</th>
@@ -150,9 +150,9 @@ export default function MenuPage() {
               <th className="px-4 py-3">Availability</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-()">
+          <tbody className="divide-y divide-(--border)">
             {allItems.map((item) => (
-              <tr key={item.id} className="hover:bg-()">
+              <tr key={item.id} className="hover:bg-(--sidebar)">
                 <th scope="row" className="px-4 py-3 font-medium">
                   <span className="inline-flex items-center gap-2">
                     <span
@@ -168,16 +168,16 @@ export default function MenuPage() {
                     )}
                   </span>
                 </th>
-                <td data-label="Category" className="px-4 py-3 text-()">
+                <td data-label="Category" className="px-4 py-3 text-(--muted)">
                   {item.categoryName}
                 </td>
-                <td data-label="Station" className="px-4 py-3 text-()">
+                <td data-label="Station" className="px-4 py-3 text-(--muted)">
                   {item.kitchenStation}
                 </td>
                 <td data-label="Price" className="px-4 py-3 font-semibold tabular-nums">
                   {formatMoney(item.price)}
                 </td>
-                <td data-label="Food Cost" className="px-4 py-3 text-xs tabular-nums text-()">
+                <td data-label="Food Cost" className="px-4 py-3 text-xs tabular-nums text-(--muted)">
                   <div className="flex items-center gap-2">
                     <span>
                       {item.foodCost && item.foodCost > 0
@@ -196,7 +196,7 @@ export default function MenuPage() {
                         );
                         setPickIngId(ingredients?.[0]?.id ?? '');
                       }}
-                      className="rounded-md border border-() px-2 py-0.5 text-[11px] font-medium hover:border-()"
+                      className="rounded-md border border-(--border) px-2 py-0.5 text-[11px] font-medium hover:border-(--primary)"
                     >
                       Recipe
                     </button>
@@ -232,7 +232,7 @@ export default function MenuPage() {
           className="space-y-4"
         >
           <div>
-            <label htmlFor="item-name" className="mb-1 block text-xs font-medium text-()">
+            <label htmlFor="item-name" className="mb-1 block text-xs font-medium text-(--muted)">
               Item Name
             </label>
             <input
@@ -240,19 +240,19 @@ export default function MenuPage() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
+              className="gw-input w-full rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="item-cat" className="mb-1 block text-xs font-medium text-()">
+              <label htmlFor="item-cat" className="mb-1 block text-xs font-medium text-(--muted)">
                 Category
               </label>
               <select
                 id="item-cat"
                 value={categoryId || data?.categories[0]?.id || ''}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-sm"
               >
                 {(data?.categories ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -262,7 +262,7 @@ export default function MenuPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="item-price" className="mb-1 block text-xs font-medium text-()">
+              <label htmlFor="item-price" className="mb-1 block text-xs font-medium text-(--muted)">
                 Price (incl. GST)
               </label>
               <input
@@ -272,20 +272,20 @@ export default function MenuPage() {
                 min={1}
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                className="gw-input w-full rounded-xl border border-() bg-() px-3 py-2 text-sm tabular-nums"
+                className="gw-input w-full rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="item-station" className="mb-1 block text-xs font-medium text-()">
+              <label htmlFor="item-station" className="mb-1 block text-xs font-medium text-(--muted)">
                 Kitchen Station
               </label>
               <select
                 id="item-station"
                 value={station}
                 onChange={(e) => setStation(e.target.value)}
-                className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-sm"
               >
                 <option>Espresso Bar</option>
                 <option>Hot Kitchen</option>
@@ -314,13 +314,13 @@ export default function MenuPage() {
               placeholder="Combo contents (e.g. Flat White + Croissant)"
               value={comboSummary}
               onChange={(e) => setComboSummary(e.target.value)}
-              className="w-full rounded-xl border border-() bg-() px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-sm"
             />
           )}
           <button
             type="submit"
             disabled={createMut.isPending}
-            className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()"
+            className="w-full rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
           >
             {createMut.isPending ? 'Saving...' : 'Save Item'}
           </button>
@@ -335,14 +335,14 @@ export default function MenuPage() {
         <div className="space-y-4">
           <div className="space-y-2">
             {recipeDraft.length === 0 ? (
-              <p className="text-xs text-()">No ingredients linked yet.</p>
+              <p className="text-xs text-(--muted)">No ingredients linked yet.</p>
             ) : (
               recipeDraft.map((line, idx) => {
                 const ing = ingredients?.find((i) => i.id === line.ingredientId);
                 return (
                   <div
                     key={`${line.ingredientId}-${idx}`}
-                    className="flex items-center justify-between rounded-xl border border-() bg-() px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-xs"
                   >
                     <span>
                       {ing?.name ?? line.ingredientId} ·{' '}
@@ -370,7 +370,7 @@ export default function MenuPage() {
             <select
               value={pickIngId || ingredients?.[0]?.id || ''}
               onChange={(e) => setPickIngId(e.target.value)}
-              className="flex-1 rounded-xl border border-() bg-() px-3 py-2 text-xs"
+              className="flex-1 rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-xs"
             >
               {(ingredients ?? []).map((i) => (
                 <option key={i.id} value={i.id}>
@@ -384,7 +384,7 @@ export default function MenuPage() {
               step="any"
               value={pickQty}
               onChange={(e) => setPickQty(e.target.value)}
-              className="w-20 rounded-xl border border-() bg-() px-2 py-2 text-xs tabular-nums"
+              className="w-20 rounded-xl border border-(--border) bg-(--card) px-2 py-2 text-xs tabular-nums"
             />
             <button
               type="button"
@@ -394,7 +394,7 @@ export default function MenuPage() {
                 if (!id || !(qty > 0)) return;
                 setRecipeDraft((prev) => [...prev, { ingredientId: id, quantity: qty }]);
               }}
-              className="rounded-xl border border-() px-3 py-2 text-xs font-semibold"
+              className="rounded-xl border border-(--border) px-3 py-2 text-xs font-semibold"
             >
               Add
             </button>
@@ -404,7 +404,7 @@ export default function MenuPage() {
             type="button"
             disabled={saveRecipeMut.isPending}
             onClick={() => saveRecipeMut.mutate()}
-            className="w-full rounded-xl bg-() py-2.5 text-sm font-semibold text-()"
+            className="w-full rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg)"
           >
             {saveRecipeMut.isPending ? 'Saving...' : 'Save Recipe'}
           </button>

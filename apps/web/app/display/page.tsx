@@ -180,7 +180,7 @@ export default function CustomerDisplayPage() {
                   {visibleReady.map((t) => (
                     <div
                       key={t.orderId}
-                      className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-white shadow-xs"
+                      className="gw-ticket-enter gw-pulse-soft flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-white shadow-sm"
                     >
                       <span className="font-mono text-xl font-bold tabular-nums">
                         {t.tokenNumber ? `#${t.tokenNumber}` : t.orderNumber}

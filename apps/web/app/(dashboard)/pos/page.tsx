@@ -592,7 +592,7 @@ export default function PosPage() {
               key={item.id}
               type="button"
               onClick={() => handleItemClick(item)}
-              className="flex flex-col justify-between rounded-2xl border border-(--border) bg-(--card) p-3.5 text-left transition hover:border-(--primary) active:scale-[0.99]"
+              className="gw-card-hover flex flex-col justify-between rounded-2xl border border-(--border) bg-(--card) p-3.5 text-left hover:border-(--primary) active:scale-[0.99]"
             >
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">

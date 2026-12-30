@@ -12,8 +12,10 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Moon,
   Package,
   Receipt,
+  Sun,
   Users,
   UserCog,
   UtensilsCrossed,
@@ -50,12 +52,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const qc = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [scheme, setScheme] = useState<'light' | 'dark'>('light');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['auth-me'],
     queryFn: () => apiFetch<MeResponse>('/v1/auth/me'),
     retry: false,
   });
+
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    const current = document.documentElement.getAttribute('data-theme') || meta?.content;
+    if (current === 'dark') setScheme('dark');
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'gw_color_scheme' && (e.newValue === 'light' || e.newValue === 'dark')) {
+        setScheme(e.newValue);
+        if (meta) meta.content = e.newValue;
+        document.documentElement.setAttribute('data-theme', e.newValue);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  function toggleTheme() {
+    const next = scheme === 'light' ? 'dark' : 'light';
+    setScheme(next);
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (meta) meta.content = next;
+    document.documentElement.setAttribute('data-theme', next);
+    try {
+      localStorage.setItem('gw_color_scheme', next);
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   useEffect(() => {
     if (isError) {
@@ -79,7 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-()">
+      <div className="flex min-h-screen items-center justify-center text-sm text-(--muted)">
         Loading Growwvia Café POS...
       </div>
     );
@@ -99,8 +130,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setDrawerOpen(false)}
             className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
               active
-                ? 'bg-() text-()'
-                : 'text-() hover:bg-()'
+                ? 'bg-(--primary) text-(--primary-fg) shadow-xs'
+                : 'text-(--fg) hover:bg-(--card)'
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" />
@@ -112,30 +143,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-() text-()">
+    <div className="flex min-h-screen bg-(--bg) text-(--fg)">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden w-60 shrink-0 flex-col border-r border-() bg-() lg:flex">
-        <div className="flex items-center gap-2.5 border-b border-() px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-() text-()">
+      <aside className="no-print hidden w-60 shrink-0 flex-col border-r border-(--border) bg-(--sidebar) lg:flex">
+        <div className="flex items-center gap-2.5 border-b border-(--border) px-5 py-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-(--primary) text-(--primary-fg)">
             <Coffee className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">Growwvia</div>
-            <div className="truncate text-xs text-()">Café & Bistro POS</div>
+            <div className="truncate text-xs text-(--muted)">Café & Bistro POS</div>
           </div>
         </div>
         <NavList />
-        <div className="border-t border-() p-4">
-          <div className="mb-2 text-xs font-medium text-()">{data.user.name}</div>
-          <div className="mb-3 text-xs text-()">{data.user.role}</div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-() bg-() px-3 py-2 text-xs font-medium hover:bg-()"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Switch / Logout
-          </button>
+        <div className="border-t border-(--border) p-4">
+          <div className="mb-1 text-xs font-medium text-(--fg)">{data.user.name}</div>
+          <div className="mb-3 text-xs text-(--muted)">{data.user.role}</div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={scheme === 'light' ? 'Switch to Dark Espresso' : 'Switch to Light Café'}
+              aria-label={scheme === 'light' ? 'Switch to Dark Espresso theme' : 'Switch to Light Café theme'}
+              className="flex items-center justify-center rounded-lg border border-(--border) bg-(--card) px-2.5 py-2 text-xs font-medium text-(--fg) transition-colors hover:border-(--primary)"
+            >
+              {scheme === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-(--border) bg-(--card) px-3 py-2 text-xs font-medium transition-colors hover:border-(--primary)"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Switch / Logout
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -143,27 +185,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {drawerOpen && (
         <div className="no-print fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
-          <aside className="relative z-10 flex w-64 flex-col bg-() shadow-xl">
-            <div className="flex items-center justify-between border-b border-() px-4 py-4">
+          <aside className="relative z-10 flex w-64 flex-col bg-(--sidebar) shadow-xl">
+            <div className="flex items-center justify-between border-b border-(--border) px-4 py-4">
               <div className="flex items-center gap-2">
-                <Coffee className="h-5 w-5 text-()" />
+                <Coffee className="h-5 w-5 text-(--primary)" />
                 <span className="font-semibold">Growwvia POS</span>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 hover:bg-()"
+                className="rounded-lg p-1.5 hover:bg-(--card)"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <NavList />
-            <div className="border-t border-() p-4">
+            <div className="flex gap-2 border-t border-(--border) p-4">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={scheme === 'light' ? 'Switch to Dark Espresso theme' : 'Switch to Light Café theme'}
+                className="flex items-center justify-center rounded-lg border border-(--border) bg-(--card) px-2.5 py-2 text-xs font-medium"
+              >
+                {scheme === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-() bg-() px-3 py-2 text-xs font-medium"
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-(--border) bg-(--card) px-3 py-2 text-xs font-medium"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Switch / Logout
@@ -175,40 +225,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex items-center justify-between border-b border-() bg-() px-4 py-3 lg:hidden">
+        <header className="no-print flex items-center justify-between border-b border-(--border) bg-(--card) px-4 py-3 lg:hidden">
           <button
             type="button"
             aria-label="Open navigation menu"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
-            className="rounded-lg border border-() p-2"
+            className="rounded-lg border border-(--border) p-2"
           >
             <Menu className="h-5 w-5" />
           </button>
           <span className="text-sm font-semibold">Growwvia Café POS</span>
-          <span className="text-xs text-()">{data.user.name}</span>
+          <span className="text-xs text-(--muted)">{data.user.name}</span>
         </header>
         {/* Desktop Top Bar */}
-        <div className="no-print hidden items-center justify-between border-b border-() bg-()/80 px-6 py-3 backdrop-blur-xs lg:flex">
+        <div className="no-print hidden items-center justify-between border-b border-(--border) bg-(--card)/85 px-6 py-3 backdrop-blur-xs lg:flex">
           <div className="flex items-center gap-2.5 text-xs">
             <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-            <span className="font-medium text-()">{data.user.branchName}</span>
-            <span className="text-()">· {data.user.currency}</span>
+            <span className="font-medium text-(--fg)">{data.user.branchName}</span>
+            <span className="text-(--muted)">· {data.user.currency}</span>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <Link
               href="/pos"
-              className="rounded-lg border border-() bg-() px-3 py-1.5 font-medium hover:border-()"
+              className="rounded-lg border border-(--border) bg-(--card) px-3 py-1.5 font-medium transition-colors hover:border-(--primary)"
             >
               POS Terminal
             </Link>
             <Link
               href="/kds"
-              className="rounded-lg border border-() bg-() px-3 py-1.5 font-medium hover:border-()"
+              className="rounded-lg border border-(--border) bg-(--card) px-3 py-1.5 font-medium transition-colors hover:border-(--primary)"
             >
               Kitchen Display
             </Link>
-            <span className="ml-2 rounded-full bg-() px-3 py-1 font-medium text-()">
+            <span className="ml-2 rounded-full bg-(--sidebar) px-3 py-1 font-medium text-(--fg)">
               {data.user.name} ({data.user.role})
             </span>
           </div>

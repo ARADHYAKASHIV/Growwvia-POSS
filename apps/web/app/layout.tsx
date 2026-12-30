@@ -13,9 +13,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="light dark" />
+        <meta name="color-scheme" content="light" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var m=document.querySelector('meta[name="color-scheme"]');var s=localStorage.getItem('gw_color_scheme')||'light';if(s==='light'||s==='dark'){if(m)m.content=s;document.documentElement.setAttribute('data-theme',s);}}catch(e){}`,
+          }}
+        />
       </head>
       <body className={inter.className}>
         <Providers>

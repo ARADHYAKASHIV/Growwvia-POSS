@@ -181,7 +181,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
   });
 
   if (isLoading) {
-    return <div className="p-8 text-center text-sm text-()">Loading café menu...</div>;
+    return <div className="p-8 text-center text-sm text-(--muted)">Loading café menu...</div>;
   }
 
   if (isError || !data) {
@@ -197,14 +197,14 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
 
   return (
     <div className="mx-auto max-w-2xl p-4 pb-28">
-      <header className="mb-6 flex items-center justify-between border-b border-() pb-4">
+      <header className="mb-6 flex items-center justify-between border-b border-(--border) pb-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-() text-()">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-(--card) text-(--muted)">
             <Coffee className="h-5 w-5" />
           </div>
           <div>
             <h1 className="text-lg font-semibold">{data.branch.name}</h1>
-            <p className="text-xs text-()">
+            <p className="text-xs text-(--muted)">
               Table {data.table.name} · {data.table.floorName}
             </p>
           </div>
@@ -226,7 +226,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
               key={t}
               type="button"
               onClick={() => reqMut.mutate(t)}
-              className="rounded-lg border border-() bg-() px-2.5 py-1 text-[11px] font-medium hover:bg-()"
+              className="rounded-lg border border-(--border) bg-(--card) px-2.5 py-1 text-[11px] font-medium hover:bg-(--sidebar)"
             >
               {t === 'WAITER' ? 'Call Waiter' : t === 'WATER' ? 'Water' : 'Ask Bill'}
             </button>
@@ -236,12 +236,25 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
 
       {submittedOrder ? (
         <div
-          className={`rounded-2xl border p-6 text-center ${
+          className={`gw-ticket-enter rounded-2xl border p-6 text-center shadow-sm ${
             orderStage === 'READY'
               ? 'border-emerald-500 bg-emerald-600 text-white'
               : 'border-emerald-300 bg-emerald-50 text-emerald-950'
           }`}
         >
+          <div className="mx-auto mb-4 flex max-w-xs items-center justify-between text-[11px] font-semibold">
+            {(['PENDING', 'PREPARING', 'READY'] as const).map((step, idx) => {
+              const activeIdx = orderStage === 'READY' || orderStage === 'DONE' ? 2 : orderStage === 'PREPARING' ? 1 : 0;
+              const done = idx <= activeIdx;
+              return (
+                <div key={step} className="flex flex-1 items-center">
+                  <div className={`mx-auto flex items-center gap-1 rounded-full px-2.5 py-0.5 ${done ? 'bg-black/15' : 'opacity-45'}`}>
+                    <span>{step === 'PENDING' ? '1. Sent' : step === 'PREPARING' ? '2. Prep' : '3. Ready'}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
           {orderStage === 'READY' ? (
             <BellRing className="mx-auto mb-2 h-9 w-9 animate-bounce" />
           ) : (
@@ -330,7 +343,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                   return (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-() bg-() p-3.5"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-(--border) bg-(--card) p-3.5"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 font-medium">
@@ -342,7 +355,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                           {item.name}
                         </div>
                         {item.description && (
-                          <p className="mt-0.5 text-xs text-()">{item.description}</p>
+                          <p className="mt-0.5 text-xs text-(--muted)">{item.description}</p>
                         )}
                         <div className="mt-1 text-sm font-semibold tabular-nums">
                           {formatMoney(item.price, data.branch.currency)}
@@ -357,7 +370,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                               [item.id]: { name: item.name, price: item.price, qty: 1 },
                             }))
                           }
-                          className="rounded-xl border border-() px-3.5 py-1.5 text-xs font-semibold text-()"
+                          className="rounded-xl border border-(--border) px-3.5 py-1.5 text-xs font-semibold text-(--muted)"
                         >
                           Add
                         </button>
@@ -374,7 +387,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                                 return next;
                               })
                             }
-                            className="rounded-lg border border-() p-1.5"
+                            className="rounded-lg border border-(--border) p-1.5"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
@@ -390,7 +403,7 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
                                 [item.id]: { ...prev[item.id], qty: qty + 1 },
                               }))
                             }
-                            className="rounded-lg border border-() p-1.5"
+                            className="rounded-lg border border-(--border) p-1.5"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>
@@ -406,14 +419,14 @@ export default function GuestQrPage({ params }: { params: Promise<{ token: strin
       )}
 
       {count > 0 && (
-        <div className="fixed inset-x-0 bottom-0 border-t border-() bg-() p-4 shadow-lg">
+        <div className="fixed inset-x-0 bottom-0 border-t border-(--border) bg-(--card) p-4 shadow-lg">
           <div className="mx-auto flex max-w-2xl items-center gap-3">
             <input
               type="text"
               placeholder="Your name (optional)"
               value={guestName}
               onChange={(e) => setGuestName(e.target.value)}
-              className="w-36 rounded-xl border border-() bg-() px-3 py-2 text-xs sm:w-48"
+              className="w-36 rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-xs sm:w-48"
             />
             <button
               type="button"

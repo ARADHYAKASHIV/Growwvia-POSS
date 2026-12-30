@@ -141,7 +141,7 @@ export default function KdsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Kitchen & Barista Display (KDS)</h1>
-          <p className="text-xs text-()">Live station tickets with compare-and-set status flow</p>
+          <p className="text-xs text-(--muted)">Live station tickets with compare-and-set status flow</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -156,7 +156,7 @@ export default function KdsPage() {
               }
             }}
             aria-label={muted ? 'Unmute KDS chime' : 'Mute KDS chime'}
-            className="flex items-center gap-1.5 rounded-full border border-() bg-() px-3 py-1.5 text-xs font-medium"
+            className="flex items-center gap-1.5 rounded-full border border-(--border) bg-(--card) px-3 py-1.5 text-xs font-medium"
           >
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             {muted ? 'Muted' : 'Sound On'}
@@ -168,8 +168,8 @@ export default function KdsPage() {
               onClick={() => setStation(s)}
               className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
                 station === s
-                  ? 'border-() bg-() text-()'
-                  : 'border-() bg-()'
+                  ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
+                  : 'border-(--border) bg-(--card)'
               }`}
             >
               {s === 'ALL' ? 'All Stations' : s}
@@ -187,7 +187,7 @@ export default function KdsPage() {
             {pendingQr.map((o) => (
               <div
                 key={o.id}
-                className="flex items-center gap-3 rounded-xl border border-() bg-() px-3 py-2 text-xs"
+                className="flex items-center gap-3 rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-xs"
               >
                 <div>
                   <span className="font-semibold">{o.table?.name ?? 'QR'}</span> ·{' '}
@@ -196,7 +196,7 @@ export default function KdsPage() {
                 <button
                   type="button"
                   onClick={() => acceptQrMut.mutate(o.id)}
-                  className="rounded-lg bg-() px-2.5 py-1 font-semibold text-()"
+                  className="rounded-lg bg-(--primary) px-2.5 py-1 font-semibold text-(--primary-fg)"
                 >
                   Accept & Fire KOT
                 </button>
@@ -210,16 +210,16 @@ export default function KdsPage() {
         {columns.map((col) => {
           const tickets = (kots ?? []).filter((k) => col.statuses.includes(k.status));
           return (
-            <div key={col.title} className="space-y-3 rounded-2xl border border-() bg-() p-3.5">
+            <div key={col.title} className="space-y-3 rounded-2xl border border-(--border) bg-(--card) p-3.5">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-sm font-semibold">{col.title}</h2>
-                <span className="rounded-full bg-() px-2 py-0.5 text-xs font-semibold tabular-nums">
+                <span className="rounded-full bg-(--card) px-2 py-0.5 text-xs font-semibold tabular-nums">
                   {tickets.length}
                 </span>
               </div>
 
               {tickets.length === 0 ? (
-                <div className="py-12 text-center text-xs text-()">No tickets</div>
+                <div className="py-12 text-center text-xs text-(--muted)">No tickets</div>
               ) : (
                 tickets.map((k) => {
                   const mins = Math.max(
@@ -229,43 +229,43 @@ export default function KdsPage() {
                   return (
                     <div
                       key={k.id}
-                      className={`rounded-xl border bg-() p-3.5 shadow-2xs ${
+                      className={`gw-ticket-enter rounded-xl border bg-(--card) p-3.5 shadow-2xs ${
                         k.priority
                           ? 'border-amber-500 ring-2 ring-amber-400/40'
                           : mins >= 15
-                            ? 'border-rose-400 ring-2 ring-rose-400/30'
-                            : 'border-()'
+                            ? 'gw-pulse-soft border-rose-400 ring-2 ring-rose-400/30'
+                            : 'border-(--border)'
                       }`}
                     >
                       <div className="mb-2 flex items-center justify-between">
                         <div>
                           <div className="flex items-center gap-2 text-base font-semibold">
                             {k.order.tokenNumber && (
-                              <span className="rounded-md bg-() px-2 py-0.5 font-mono text-xs font-bold text-() tabular-nums">
+                              <span className="rounded-md bg-(--sidebar) px-2 py-0.5 font-mono text-xs font-bold text-(--primary) tabular-nums">
                                 #{k.order.tokenNumber}
                               </span>
                             )}
                             <span>{k.order.table?.name ?? k.order.type} · {k.order.orderNumber}</span>
                           </div>
-                          <div className="text-xs text-()">{k.station}</div>
+                          <div className="text-xs text-(--muted)">{k.station}</div>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             aria-label="Toggle priority"
                             onClick={() => priorityMut.mutate(k.id)}
-                            className={`rounded-lg p-1 ${k.priority ? 'text-amber-500' : 'text-()'}`}
+                            className={`rounded-lg p-1 ${k.priority ? 'text-amber-500' : 'text-(--muted)'}`}
                           >
                             <Star className="h-4 w-4" fill={k.priority ? 'currentColor' : 'none'} />
                           </button>
-                          <div className="flex items-center gap-1 rounded-lg bg-() px-2 py-1 text-xs font-semibold tabular-nums">
+                          <div className="flex items-center gap-1 rounded-lg bg-(--card) px-2 py-1 text-xs font-semibold tabular-nums">
                             <Clock className="h-3.5 w-3.5" />
                             {mins}m
                           </div>
                         </div>
                       </div>
 
-                      <ul className="my-2.5 space-y-1.5 border-y border-() py-2.5 text-sm">
+                      <ul className="my-2.5 space-y-1.5 border-y border-(--border) py-2.5 text-sm">
                         {k.items.map((it) => (
                           <li key={it.id}>
                             <div className="font-medium">
@@ -273,12 +273,12 @@ export default function KdsPage() {
                               {it.orderItem.name}
                             </div>
                             {it.orderItem.modifiers.length > 0 && (
-                              <div className="pl-5 text-xs text-()">
+                              <div className="pl-5 text-xs text-(--muted)">
                                 + {it.orderItem.modifiers.map((m) => m.name).join(', ')}
                               </div>
                             )}
                             {it.orderItem.kitchenNote && (
-                              <div className="pl-5 text-xs font-medium text-()">
+                              <div className="pl-5 text-xs font-medium text-(--muted)">
                                 Note: {it.orderItem.kitchenNote}
                               </div>
                             )}
@@ -292,7 +292,7 @@ export default function KdsPage() {
                             <button
                               type="button"
                               onClick={() => buzzMut.mutate(k.order.id)}
-                              className="flex items-center justify-center gap-1 rounded-xl border border-() bg-() px-3 py-2 text-xs font-semibold hover:border-()"
+                              className="flex items-center justify-center gap-1 rounded-xl border border-(--border) bg-(--card) px-3 py-2 text-xs font-semibold hover:border-(--primary)"
                             >
                               <BellRing className="h-3.5 w-3.5" />
                               Buzz
@@ -307,7 +307,7 @@ export default function KdsPage() {
                                 expectedStatus: k.status,
                               })
                             }
-                            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-() py-2 text-xs font-semibold text-()"
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-(--primary) py-2 text-xs font-semibold text-(--primary-fg)"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             {col.actionLabel}

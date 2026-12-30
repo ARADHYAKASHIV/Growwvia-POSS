@@ -58,24 +58,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-() p-4">
-      <div className="w-full max-w-md rounded-2xl border border-() bg-() p-6 shadow-sm">
+    <div className="flex min-h-screen items-center justify-center bg-(--card) p-4">
+      <div className="w-full max-w-md rounded-2xl border border-(--border) bg-(--card) p-6 shadow-sm">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-() text-()">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-(--card) text-(--muted)">
             <Coffee className="h-6 w-6" />
           </div>
           <div>
             <h1 className="text-xl font-semibold">Growwvia Café & Bistro</h1>
-            <p className="text-xs text-()">Sign in to start POS terminal</p>
+            <p className="text-xs text-(--muted)">Sign in to start POS terminal</p>
           </div>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 rounded-xl bg-() p-1 text-sm">
+        <div className="mb-5 grid grid-cols-2 rounded-xl bg-(--card) p-1 text-sm">
           <button
             type="button"
             onClick={() => setMode('pin')}
             className={`rounded-lg py-2 font-medium transition-colors ${
-              mode === 'pin' ? 'bg-() shadow-xs' : 'text-()'
+              mode === 'pin' ? 'bg-(--primary) text-(--primary-fg) shadow-xs' : 'text-(--muted) hover:text-(--fg)'
             }`}
           >
             Staff PIN
@@ -84,7 +84,7 @@ export default function LoginPage() {
             type="button"
             onClick={() => setMode('email')}
             className={`rounded-lg py-2 font-medium transition-colors ${
-              mode === 'email' ? 'bg-() shadow-xs' : 'text-()'
+              mode === 'email' ? 'bg-(--primary) text-(--primary-fg) shadow-xs' : 'text-(--muted) hover:text-(--fg)'
             }`}
           >
             Email & Password
@@ -99,8 +99,8 @@ export default function LoginPage() {
                   key={i}
                   className={`flex h-12 w-12 items-center justify-center rounded-xl border text-lg font-semibold tabular-nums ${
                     pin[i]
-                      ? 'border-() bg-()'
-                      : 'border-() bg-()'
+                      ? 'border-(--primary) bg-(--card)'
+                      : 'border-(--border) bg-(--bg)'
                   }`}
                 >
                   {pin[i] ? '•' : ''}
@@ -115,7 +115,7 @@ export default function LoginPage() {
                   type="button"
                   disabled={loading}
                   onClick={() => pressDigit(d)}
-                  className="h-12 rounded-xl border border-() bg-() text-base font-semibold tabular-nums hover:bg-() active:scale-[0.98]"
+                  className="h-12 rounded-xl border border-(--border) bg-(--card) text-base font-semibold tabular-nums hover:bg-(--sidebar) active:scale-[0.98]"
                 >
                   {d}
                 </button>
@@ -123,7 +123,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setPin('')}
-                className="h-12 rounded-xl border border-() text-xs font-medium text-() hover:bg-()"
+                className="h-12 rounded-xl border border-(--border) text-xs font-medium text-(--muted) hover:bg-(--sidebar)"
               >
                 Clear
               </button>
@@ -131,7 +131,7 @@ export default function LoginPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => pressDigit('0')}
-                className="h-12 rounded-xl border border-() bg-() text-base font-semibold tabular-nums hover:bg-()"
+                className="h-12 rounded-xl border border-(--border) bg-(--card) text-base font-semibold tabular-nums hover:bg-(--sidebar)"
               >
                 0
               </button>
@@ -139,13 +139,13 @@ export default function LoginPage() {
                 type="button"
                 aria-label="Backspace"
                 onClick={() => setPin((p) => p.slice(0, -1))}
-                className="flex h-12 items-center justify-center rounded-xl border border-() text-() hover:bg-()"
+                className="flex h-12 items-center justify-center rounded-xl border border-(--border) text-(--muted) hover:bg-(--sidebar)"
               >
                 <Delete className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="mt-4 text-center text-xs text-()">
+            <p className="mt-4 text-center text-xs text-(--muted)">
               Seeded PINs: Owner <code className="font-semibold">1111</code> · Cashier{' '}
               <code className="font-semibold">2222</code> · Barista{' '}
               <code className="font-semibold">3333</code>
@@ -154,7 +154,7 @@ export default function LoginPage() {
         ) : (
           <form onSubmit={submitEmail} className="space-y-4">
             <div>
-              <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-()">
+              <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-(--muted)">
                 Email
               </label>
               <input
@@ -164,11 +164,11 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="gw-input w-full rounded-xl border border-() bg-() px-3.5 py-2.5 text-sm outline-none focus:border-()"
+                className="gw-input w-full rounded-xl border border-(--border) bg-(--card) px-3.5 py-2.5 text-sm outline-none focus:border-(--primary)"
               />
             </div>
             <div>
-              <label htmlFor="login-pw" className="mb-1 block text-xs font-medium text-()">
+              <label htmlFor="login-pw" className="mb-1 block text-xs font-medium text-(--muted)">
                 Password
               </label>
               <input
@@ -179,13 +179,13 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="gw-input w-full rounded-xl border border-() bg-() px-3.5 py-2.5 text-sm outline-none focus:border-()"
+                className="gw-input w-full rounded-xl border border-(--border) bg-(--card) px-3.5 py-2.5 text-sm outline-none focus:border-(--primary)"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-() py-2.5 text-sm font-semibold text-() hover:opacity-95 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-(--primary) py-2.5 text-sm font-semibold text-(--primary-fg) hover:opacity-95 disabled:opacity-60"
             >
               <KeyRound className="h-4 w-4" />
               {loading ? 'Signing in...' : 'Sign in'}
