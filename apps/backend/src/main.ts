@@ -13,8 +13,8 @@ async function bootstrap() {
   });
 
   const port = Number(process.env.PORT || 4000);
-  await app.listen(port, '0.0.0.0');
-  console.log(`Growwvia POS Backend listening on http://0.0.0.0:${port}`);
+  await app.listen(port);
+  console.log(`Growwvia POS Backend listening on port ${port}`);
 }
 
 bootstrap();

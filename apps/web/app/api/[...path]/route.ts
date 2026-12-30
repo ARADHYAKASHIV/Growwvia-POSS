@@ -24,7 +24,8 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
       body,
       redirect: 'manual',
     });
-  } catch {
+  } catch (err) {
+    console.error('[API Proxy Error]', targetUrl, err);
     return NextResponse.json({ message: 'Backend service unavailable' }, { status: 502 });
   }
 
