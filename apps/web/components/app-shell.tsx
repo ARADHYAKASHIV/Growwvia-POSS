@@ -119,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!data?.user) return null;
 
   const NavList = () => (
-    <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Main navigation">
+    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Main navigation">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active = pathname.startsWith(item.href);
@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-(--bg) text-(--fg)">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden w-60 shrink-0 flex-col border-r border-(--border) bg-(--sidebar) lg:flex">
+      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-(--border) bg-(--sidebar) lg:flex">
         <div className="flex items-center gap-2.5 border-b border-(--border) px-5 py-4">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-(--primary) text-(--primary-fg)">
             <Coffee className="h-5 w-5" />

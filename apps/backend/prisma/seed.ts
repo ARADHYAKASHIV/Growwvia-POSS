@@ -5,10 +5,164 @@ import { PERMISSIONS } from '@growwvia/types';
 
 const prisma = new PrismaClient();
 
+async function seedExtraDishes(branchId: string) {
+  const categories = await prisma.menuCategory.findMany({ where: { branchId } });
+  const byName = new Map(categories.map((c) => [c.name, c]));
+
+  let catCombos = byName.get('Café Combos & Plates');
+  if (!catCombos) {
+    catCombos = await prisma.menuCategory.create({
+      data: { branchId, name: 'Café Combos & Plates', sortOrder: 5 },
+    });
+    byName.set(catCombos.name, catCombos);
+  }
+
+  const extras: Array<{
+    category: string;
+    name: string;
+    description: string;
+    price: number;
+    kitchenStation: string;
+    isVeg: boolean;
+    prepTimeMinutes: number;
+    isCombo?: boolean;
+    comboSummary?: string;
+  }> = [
+    {
+      category: 'Specialty Coffee',
+      name: 'Cappuccino Classico',
+      description: 'Double espresso topped with velvety micro-foam and raw cacao dust',
+      price: 215,
+      kitchenStation: 'Espresso Bar',
+      isVeg: true,
+      prepTimeMinutes: 4,
+    },
+    {
+      category: 'Specialty Coffee',
+      name: 'Salted Caramel Macchiato',
+      description: 'Steamed milk marked with espresso and house-burnt sea-salt caramel',
+      price: 265,
+      kitchenStation: 'Espresso Bar',
+      isVeg: true,
+      prepTimeMinutes: 5,
+    },
+    {
+      category: 'Cold Brew & Coolers',
+      name: 'Iced Vietnamese Shaken',
+      description: 'Dark roast shaken hard over ice with sweetened condensed milk',
+      price: 255,
+      kitchenStation: 'Espresso Bar',
+      isVeg: true,
+      prepTimeMinutes: 4,
+    },
+    {
+      category: 'Cold Brew & Coolers',
+      name: 'Berry Hibiscus Fizz',
+      description: 'Chilled hibiscus tea, muddled strawberries, lime zest, sparkling soda',
+      price: 235,
+      kitchenStation: 'Espresso Bar',
+      isVeg: true,
+      prepTimeMinutes: 3,
+    },
+    {
+      category: 'Artisanal Bakery',
+      name: 'Classic Butter Croissant',
+      description: '27-layer French cultured butter laminated pastry, baked golden crisp',
+      price: 195,
+      kitchenStation: 'Bakery Counter',
+      isVeg: true,
+      prepTimeMinutes: 2,
+    },
+    {
+      category: 'Artisanal Bakery',
+      name: 'Espresso Tiramisu',
+      description: 'Whipped mascarpone cream over savoiardi soaked in single-origin espresso',
+      price: 340,
+      kitchenStation: 'Bakery Counter',
+      isVeg: true,
+      prepTimeMinutes: 3,
+    },
+    {
+      category: 'All-Day Brunch',
+      name: 'Crispy Chicken Pesto Panini',
+      description: 'Herb-grilled chicken, basil pesto, fresh mozzarella, sun-dried tomatoes',
+      price: 445,
+      kitchenStation: 'Hot Kitchen',
+      isVeg: false,
+      prepTimeMinutes: 11,
+    },
+    {
+      category: 'All-Day Brunch',
+      name: 'Smoked Salmon Bagel',
+      description: 'Dill cream cheese, capers, pickled shallots on toasted sesame bagel',
+      price: 495,
+      kitchenStation: 'Hot Kitchen',
+      isVeg: false,
+      prepTimeMinutes: 8,
+    },
+    {
+      category: 'All-Day Brunch',
+      name: 'Pesto Burrata Bowl',
+      description: 'Creamy burrata, heirloom cherry tomatoes, basil oil, sourdough soldiers',
+      price: 460,
+      kitchenStation: 'Hot Kitchen',
+      isVeg: true,
+      prepTimeMinutes: 9,
+    },
+    {
+      category: 'Café Combos & Plates',
+      name: 'Barista Breakfast Combo',
+      description: 'Any Flat White or Cappuccino paired with a warm Classic Butter Croissant',
+      price: 375,
+      kitchenStation: 'Espresso Bar',
+      isVeg: true,
+      prepTimeMinutes: 6,
+      isCombo: true,
+      comboSummary: 'Coffee + Butter Croissant',
+    },
+    {
+      category: 'Café Combos & Plates',
+      name: 'Brunch for Two Combo',
+      description: 'Smashed Avocado Sourdough, Chicken Pesto Panini & 2 Iced Cold Brews',
+      price: 990,
+      kitchenStation: 'Hot Kitchen',
+      isVeg: false,
+      prepTimeMinutes: 14,
+      isCombo: true,
+      comboSummary: '2 Mains + 2 Cold Brews',
+    },
+  ];
+
+  for (const item of extras) {
+    const cat = byName.get(item.category);
+    if (!cat) continue;
+    const exists = await prisma.menuItem.findFirst({
+      where: { categoryId: cat.id, name: item.name },
+    });
+    if (!exists) {
+      await prisma.menuItem.create({
+        data: {
+          categoryId: cat.id,
+          name: item.name,
+          description: item.description,
+          price: item.price,
+          taxRatePercent: 5,
+          kitchenStation: item.kitchenStation,
+          isVeg: item.isVeg,
+          prepTimeMinutes: item.prepTimeMinutes,
+          isCombo: item.isCombo ?? false,
+          comboSummary: item.comboSummary ?? null,
+        },
+      });
+    }
+  }
+}
+
 async function main() {
   const existing = await prisma.branch.findFirst();
   if (existing) {
-    console.log('Growwvia seed already present, skipping.');
+    await seedExtraDishes(existing.id);
+    console.log('Growwvia seed already present; ensured extra dishes exist.');
     return;
   }
 
@@ -396,6 +550,7 @@ async function main() {
     },
   });
 
+  await seedExtraDishes(branch.id);
   console.log('Seeded Growwvia Café & Bistro successfully.');
 }
 

@@ -142,6 +142,63 @@ body {
   }
 }
 
+/* Guest QR Menu micro-interactions (compositor-only) */
+.gw-hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.gw-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.gw-menu-card {
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gw-menu-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -10px rgb(30 22 17 / 0.14);
+  }
+  .gw-menu-card:active {
+    transform: scale(0.985);
+  }
+}
+
+.gw-qty-pop {
+  opacity: 1;
+  transition: opacity 0.18s ease-out, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1);
+
+    @starting-style {
+      transform: scale(0.88);
+    }
+  }
+}
+
+.gw-basket-bar {
+  opacity: 1;
+  transition: opacity 0.22s ease-out, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0);
+
+    @starting-style {
+      transform: translateY(18px);
+    }
+  }
+}
+
 /* Native <dialog> top-layer entry/exit + light-dismiss backdrop */
 dialog.gw-dialog {
   margin: auto;

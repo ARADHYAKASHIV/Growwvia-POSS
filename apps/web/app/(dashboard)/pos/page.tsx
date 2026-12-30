@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { computeBill, round2 } from '@growwvia/types';
 import { apiFetch, formatMoney } from '@/lib/api';
 import { getSocketUrl } from '@/lib/socket';
+import { FeaturedCombosStrip } from '@/components/featured-combos-strip';
 import { ModalDialog } from '@/components/modal-dialog';
 import { GrowwviaReceipt, type ReceiptPayload } from '@/components/growwvia-receipt';
 
@@ -32,6 +33,9 @@ interface MenuItem {
   taxRatePercent: number;
   isVeg: boolean;
   isAvailable: boolean;
+  isCombo?: boolean;
+  comboSummary?: string | null;
+  prepTimeMinutes?: number;
   kitchenStation: string;
   modifierGroups: ModifierGroup[];
 }
@@ -556,12 +560,21 @@ export default function PosPage() {
           </div>
         </div>
 
+        {/* Featured Combos & Deals Strip */}
+        <FeaturedCombosStrip
+          combos={(menuData?.categories ?? []).flatMap((c) => c.items).filter((it) => it.isCombo)}
+          onAddCombo={(combo) => {
+            const full = (menuData?.categories ?? []).flatMap((c) => c.items).find((it) => it.id === combo.id);
+            if (full) handleItemClick(full);
+          }}
+        />
+
         {/* Category Pills */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="gw-hide-scrollbar flex gap-2 overflow-x-auto pb-1">
           <button
             type="button"
             onClick={() => setSelectedCat('ALL')}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`shrink-0 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               selectedCat === 'ALL'
                 ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
                 : 'border-(--border) bg-(--card) hover:bg-(--sidebar)'
@@ -574,7 +587,7 @@ export default function PosPage() {
               key={cat.id}
               type="button"
               onClick={() => setSelectedCat(cat.id)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 selectedCat === cat.id
                   ? 'border-(--primary) bg-(--primary) text-(--primary-fg)'
                   : 'border-(--border) bg-(--card) hover:bg-(--sidebar)'
@@ -585,14 +598,14 @@ export default function PosPage() {
           ))}
         </div>
 
-        {/* Menu Grid */}
+        {/* Clean High-Density POS Menu Grid */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {visibleItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => handleItemClick(item)}
-              className="gw-card-hover flex flex-col justify-between rounded-2xl border border-(--border) bg-(--card) p-3.5 text-left hover:border-(--primary) active:scale-[0.99]"
+              className="gw-card-hover flex flex-col justify-between rounded-2xl border border-(--border) bg-(--card) p-3.5 text-left hover:border-(--primary) active:scale-[0.985]"
             >
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -602,17 +615,19 @@ export default function PosPage() {
                     }`}
                     title={item.isVeg ? 'Veg' : 'Non-Veg'}
                   />
-                  <span className="text-[11px] text-(--muted)">{item.kitchenStation}</span>
+                  <span className="text-[11px] font-medium text-(--muted)">
+                    {item.isCombo ? 'Combo' : item.kitchenStation}
+                  </span>
                 </div>
-                <div className="font-medium leading-snug">{item.name}</div>
+                <div className="text-sm font-bold leading-snug">{item.name}</div>
                 {item.description && (
                   <p className="mt-1 line-clamp-2 text-xs text-(--muted)">{item.description}</p>
                 )}
               </div>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="font-semibold tabular-nums">{formatMoney(item.price)}</span>
+              <div className="mt-3 flex items-center justify-between border-t border-(--border)/60 pt-2">
+                <span className="text-sm font-bold tabular-nums text-(--fg)">{formatMoney(item.price)}</span>
                 {item.modifierGroups.length > 0 && (
-                  <span className="rounded-md bg-(--sidebar) px-1.5 py-0.5 text-[10px] font-medium text-(--muted)">
+                  <span className="rounded-md bg-(--sidebar) px-1.5 py-0.5 text-[10px] font-semibold text-(--primary)">
                     Customize
                   </span>
                 )}
