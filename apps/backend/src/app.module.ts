@@ -13,8 +13,10 @@ import { ReservationsModule } from './modules/reservations/reservations.module';
 import { CrmModule } from './modules/crm/crm.module';
 import { ProcurementModule } from './modules/procurement/procurement.module';
 import { StaffModule } from './modules/staff/staff.module';
+import { HealthController } from './health.controller';
 
 @Module({
+  controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,

@@ -3,9 +3,15 @@ node_modules
 */*/node_modules
 .next
 */*/.next
+.next-dev
+*/*/.next-dev
 dist
 */*/dist
 .turbo
 .git
 .env
 */*/.env
+.planning
+graphify-out
+handoff.md
+state.md
